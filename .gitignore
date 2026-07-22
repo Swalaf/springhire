@@ -1,0 +1,39 @@
+# Sensitive config (credentials live here - copy from config.example.php on each environment)
+/includes/config.php
+
+# User uploads
+/uploads/*
+!/uploads/index.php
+!/uploads/.htaccess
+!/uploads/company_logo/index.php
+!/uploads/licence/index.php
+!/uploads/passport/index.php
+!/uploads/selfie/index.php
+!/uploads/utility/index.php
+
+# Generated caches
+/cache/*
+!/cache/.gitkeep
+!/cache/.htaccess
+
+# Logs
+error.log
+*.log
+
+# System files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment files
+.env
+*.env
+
+# Composer if ever added
+/vendor/
+composer.lock

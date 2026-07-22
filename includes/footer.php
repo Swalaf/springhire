@@ -1,0 +1,58 @@
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="logo">
+          <div class="logo-mark"><i class="fa-solid fa-bolt"></i></div>
+          <div class="logo-text">
+            <span class="logo-name" style="color:white">SpringHire</span>
+            <span class="logo-tag">BY SPRING DISPATCH</span>
+          </div>
+        </div>
+        <p>Nigeria's Trusted Driver Verification & Hiring Platform. We verify, screen and score drivers so businesses hire with confidence — nationwide.</p>
+        <div class="footer-social">
+          <a href="#" aria-label="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
+          <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+          <a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin"></i></a>
+          <a href="<?php echo whatsapp_url(); ?>" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+        </div>
+      </div>
+      <div class="footer-links">
+        <h4>Platform</h4>
+        <a href="<?php echo BASE_URL; ?>/index.php">Home</a>
+        <a href="<?php echo BASE_URL; ?>/register.php">Register Free</a>
+        <a href="<?php echo BASE_URL; ?>/find-drivers.php">Find Drivers</a>
+        <a href="<?php echo BASE_URL; ?>/login.php">Login</a>
+        <a href="<?php echo BASE_URL; ?>/contact.php">Contact</a>
+      </div>
+      <div class="footer-links">
+        <h4>Driver Types</h4>
+        <a href="<?php echo BASE_URL; ?>/find-drivers.php?type=Dispatch+Rider">Dispatch Riders</a>
+        <a href="<?php echo BASE_URL; ?>/find-drivers.php?type=Truck+Driver">Truck Drivers</a>
+        <a href="<?php echo BASE_URL; ?>/find-drivers.php?type=Executive+Driver">Executive Drivers</a>
+        <a href="<?php echo BASE_URL; ?>/find-drivers.php?type=Company+Driver">Company Drivers</a>
+        <a href="<?php echo BASE_URL; ?>/find-drivers.php">All Types</a>
+      </div>
+      <div class="footer-links">
+        <h4>Contact</h4>
+        <p><i class="fa-solid fa-location-dot"></i> Nigeria (Nationwide)</p>
+        <p><i class="fa-solid fa-phone"></i> 0808 123 4567</p>
+        <p><i class="fa-solid fa-envelope"></i> <?php echo sanitize(SUPPORT_EMAIL); ?></p>
+        <p><a href="<?php echo whatsapp_url(); ?>" target="_blank" rel="noopener" style="color:white"><i class="fa-brands fa-whatsapp"></i> WhatsApp Support</a></p>
+        <span class="footer-badge"><i class="fa-solid fa-shield-halved"></i> Secured by Spring Dispatch</span>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© <?php echo date('Y'); ?> SpringHire. Powered by Spring Dispatch. Built for Nigeria.</p>
+      <p class="small">Drivers register free • Employers unlock contacts • No npm, no composer</p>
+    </div>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>AOS.init({duration:700, once:true, offset:80});</script>
+<script src="<?php echo BASE_URL; ?>/js/main.js"></script>
+<?php if (isset($extra_js)) echo $extra_js; ?>
+</body>
+</html>

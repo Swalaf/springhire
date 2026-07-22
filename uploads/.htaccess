@@ -1,0 +1,32 @@
+# Disable PHP execution inside /uploads/ (belt-and-suspenders).
+# This file is scoped to the uploads/ directory only and MUST NOT be
+# placed in the document root — doing so disables PHP for the whole site.
+
+Options -ExecCGI
+AddHandler default-handler .php .php3 .php4 .php5 .php7 .phtml .pl .py .jsp .asp .htm .shtml .sh .cgi
+RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .pl .py .jsp .asp .htm .shtml .sh .cgi
+RemoveType .php .php3 .php4 .php5 .php7 .phtml .pl .py .jsp .asp .htm .shtml .sh .cgi
+
+<FilesMatch "\.(php|php3|php4|php5|php7|phtml|pl|py|jsp|asp|htm|shtml|sh|cgi)$">
+    SetHandler default-handler
+    ForceType text/plain
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Block any direct .ht* access
+<FilesMatch "^\.ht">
+    Require all denied
+</FilesMatch>
+
+# No directory listing
+Options -Indexes

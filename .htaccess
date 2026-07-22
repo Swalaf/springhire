@@ -1,0 +1,47 @@
+# Spring Dispatch Verify - cPanel Friendly
+# Disable directory listing
+Options -Indexes
+
+# Security headers (cPanel + Apache 2.4 compatible)
+<IfModule mod_headers.c>
+Header set X-Frame-Options "SAMEORIGIN"
+Header set X-Content-Type-Options "nosniff"
+Header set X-XSS-Protection "1; mode=block"
+Header set Referrer-Policy "strict-origin-when-cross-origin"
+Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+</IfModule>
+
+# Protect sensitive files
+<FilesMatch "(^\.htaccess|config\.php|database\.sql|production_cleanup\.sql|patch\.php|error\.log|README\.md)">
+Order allow,deny
+Deny from all
+</FilesMatch>
+
+# NOTE: PHP execution in /uploads/ is disabled via uploads/.htaccess (do NOT
+# add FilesMatch/php_flag engine off here — it kills PHP for the whole site).
+
+# Compress text
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript
+</IfModule>
+
+# Cache static
+<IfModule mod_expires.c>
+ExpiresActive On
+ExpiresByType text/css "access plus 1 month"
+ExpiresByType application/javascript "access plus 1 month"
+ExpiresByType image/jpg "access plus 1 month"
+ExpiresByType image/jpeg "access plus 1 month"
+ExpiresByType image/png "access plus 1 month"
+ExpiresByType image/webp "access plus 1 month"
+</IfModule>
+
+# Block direct browser access to includes/ & api/ (only PHP includes allowed)
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Disallow direct access to /includes/ and /api/ for non-PHP files
+RewriteRule ^includes/(?!index\.php$) - [F,L]
+RewriteRule ^uploads/(?!index\.php$).*\.(php|php3|phtml|pl|py|sh)$ - [F,L]
+</IfModule>
+

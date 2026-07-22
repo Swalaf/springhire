@@ -1,0 +1,12 @@
+RewriteEngine On
+
+# Deny direct access to all PHP files in this folder except locations.php.
+# This still protects internal API endpoints from direct browser access
+# while keeping the main public endpoint accessible.
+<FilesMatch "^.*\.php$">
+    Require all denied
+</FilesMatch>
+
+<Files "locations.php">
+    Require all granted
+</Files>
