@@ -27,6 +27,12 @@ if ($conn) {
     // Get all dashboard stats in a single query
     $dashboard_stats = get_driver_dashboard_stats($conn, $did);
     
+    // Profile not finished yet: send the driver back to the step they stopped at.
+    if ($driver && (int)($driver['onboarding_step'] ?? 0) > 0) {
+        header('Location: register.php');
+        exit;
+    }
+
     $unlocks = driver_recent_unlocks($conn, $did, 10);
     $reviews = driver_recent_reviews($conn, $did, 10);
     $saved_count = $dashboard_stats['saved_count'];
@@ -60,6 +66,9 @@ $sub_color = $subscription['verified_plus'] ? 'success' : 'soft';
 ?>
 <section class="section" style="padding-top:32px">
   <div class="container">
+    <?php if (!empty($_SESSION['onboarding_done'])): unset($_SESSION['onboarding_done']); ?>
+      <div class="alert alert-success" style="margin-bottom:18px"><i class="fa-solid fa-circle-check"></i> <strong>Registration complete!</strong> Our team will review your documents within 24–48 hours. Once approved, employers can find you.</div>
+    <?php endif; ?>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px">
       <div>
         <h1 style="font-size:28px;margin:0">Driver Dashboard</h1>

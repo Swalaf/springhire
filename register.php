@@ -6,340 +6,308 @@ $page_desc = 'Register free as a verified driver on SpringHire. Complete SpringT
 
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/google-auth.php';
+require_once __DIR__ . '/includes/onboarding.php';
+
+/*
+ * Driver sign-up in two parts:
+ *   1. Quick account (not logged in): name, email, phone, password (or Google). The account
+ *      is created straight away, so a driver who stops later is not lost.
+ *   2. Finish profile (logged in, drivers.onboarding_step 1..4): one step per page, each
+ *      saved as soon as the driver presses Next, so they can stop and come back.
+ */
 
 $success = false;
 $error_msg = '';
 $driver_id = 0;
-$current_step = 1;
 $step_errors = [];
+$quick_errors = [];
+$quick = ['full_name' => '', 'email' => '', 'phone' => ''];
 
-// Initialize session draft
-if (!isset($_SESSION['reg_draft'])) {
-    $_SESSION['reg_draft'] = [];
-}
-
-// Started with "Continue with Google": prefill name and email
-require_once __DIR__ . '/includes/google-auth.php';
+ob_remember_source();
 $google_signup = google_signup_pending('driver');
-if ($google_signup && empty($_SESSION['reg_draft']['email'])) {
-    $_SESSION['reg_draft']['email'] = $google_signup['email'];
-    if (empty($_SESSION['reg_draft']['full_name'])) $_SESSION['reg_draft']['full_name'] = $google_signup['name'];
+if ($google_signup) {
+    $quick['full_name'] = $google_signup['name'];
+    $quick['email'] = $google_signup['email'];
 }
 
-// Restore draft data for form repopulation
-$draft = $_SESSION['reg_draft'];
-
-// Handle step navigation
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['go_next'])) {
-        $current_step = (int)($_POST['current_step'] ?? 1);
-        $step_errors = validate_registration_step($current_step, $_POST, $_FILES, $conn);
-        if (empty($step_errors)) {
-            // Save valid data to session draft
-            $_SESSION['reg_draft'] = array_merge($_SESSION['reg_draft'], $_POST);
-            $current_step++;
-            $_SESSION['reg_current_step'] = $current_step;
-        }
-    } elseif (isset($_POST['go_prev'])) {
-        $current_step = max(1, (int)($_POST['current_step'] ?? 1) - 1);
-        $_SESSION['reg_current_step'] = $current_step;
-    } elseif (isset($_POST['submit_application'])) {
-        $current_step = 4;
-        // Final submission - validate all steps
-        $all_valid = true;
-        for ($i = 1; $i <= 4; $i++) {
-            $errors = validate_registration_step($i, $_POST, $_FILES, $conn);
-            if (!empty($errors)) {
-                $step_errors[$i] = $errors;
-                $all_valid = false;
-            }
-        }
-        if ($all_valid) {
-            // Process registration
-            $full_name = trim($_POST['full_name'] ?? '');
-            $email = trim($_POST['email'] ?? '');
-            $phone = trim($_POST['phone'] ?? '');
-            $whatsapp = trim($_POST['whatsapp'] ?? $phone);
-            $password_raw = trim($_POST['password'] ?? '');
-            $password_hash = password_hash($password_raw, PASSWORD_DEFAULT);
-            $dob = $_POST['dob'] ?? null;
-            $gender = trim($_POST['gender'] ?? 'Male');
-            $valid_genders = ['Male', 'Female', 'Other'];
-            if (!in_array($gender, $valid_genders, true)) {
-                $lower = strtolower($gender);
-                $map = ['male' => 'Male', 'female' => 'Female', 'other' => 'Other'];
-                $gender = $map[$lower] ?? 'Male';
-            }
-            $driver_type = $_POST['driver_type'] ?? 'Dispatch Rider';
-            $state = $_POST['state'] ?? '';
-            $lga = trim($_POST['lga'] ?? '');
-            $preferred_work_state = $_POST['preferred_work_state'] ?? $state;
-            $preferred_work_lga = trim($_POST['preferred_work_lga'] ?? $lga);
-            $country_id = (int)($_POST['country_id'] ?? 0);
-            $state_id = (int)($_POST['state_id'] ?? 0);
-            $lga_id = (int)($_POST['lga_id'] ?? 0);
-            $preferred_work_state_id = (int)($_POST['preferred_work_state_id'] ?? 0);
-            $preferred_work_lga_id = (int)($_POST['preferred_work_lga_id'] ?? 0);
-            $willing_to_relocate = isset($_POST['willing_to_relocate']) ? 1 : 0;
-            $years_experience = (int)($_POST['years_experience'] ?? 0);
-            $salary_expectation = $_POST['salary_expectation'] !== '' ? (float)$_POST['salary_expectation'] : 0;
-            $employment_preference = trim($_POST['employment_preference'] ?? 'Either');
-            $valid_prefs = ['Salary', 'Remittance', 'Either'];
-            if (!in_array($employment_preference, $valid_prefs, true)) {
-                $lower = strtolower($employment_preference);
-                $map = ['salary' => 'Salary', 'remittance' => 'Remittance', 'either' => 'Either'];
-                $employment_preference = $map[$lower] ?? 'Either';
-            }
-            $can_ride_manual = isset($_POST['can_ride_manual']) ? 1 : 0;
-            $can_ride_automatic = isset($_POST['can_ride_automatic']) ? 1 : 0;
-            $license_class = trim($_POST['license_class'] ?? '');
-            $nin = trim($_POST['nin'] ?? '');
-            $emergency_contact = trim($_POST['emergency_contact'] ?? '');
-            $available_immediately = isset($_POST['available_immediately']) ? 1 : 0;
-
-            $answers = [];
-            for ($i = 1; $i <= 10; $i++) {
-                $answers['q'.$i] = $_POST['q'.$i] ?? 'a';
-            }
-
-            $score_data = calculate_springscore($answers);
-            $experience_score = calculate_experience_score($years_experience);
-            $final_overall = (int)round(($score_data['overall'] * 0.9) + ($experience_score * 0.1));
-
-            $passport_photo = handle_upload('passport_photo', 'passport');
-            $drivers_licence = handle_upload('drivers_licence', 'licence');
-            $utility_bill = handle_upload('utility_bill', 'utility');
-            $selfie = handle_upload('selfie', 'selfie');
-
-            if ($conn) {
-                $stmt = mysqli_prepare($conn, "INSERT INTO drivers
-                (full_name, email, phone, password, whatsapp, dob, gender, driver_type, state, lga, preferred_work_state, preferred_work_lga, country_id, state_id, lga_id, preferred_work_state_id, preferred_work_lga_id, willing_to_relocate, years_experience, salary_expectation, employment_preference, can_ride_manual, can_ride_automatic, license_class, nin, emergency_contact, available_immediately, passport_photo, drivers_licence, utility_bill, selfie, assessment_answers, overall_score, integrity_score, reliability_score, professionalism_score, customer_care_score, financial_score, responsibility_score, experience_score, risk_level, recommendation, status)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-
-                if ($stmt) {
-                    $answers_json = json_encode($answers);
-                    $status = 'pending';
-                    if (empty($dob)) $dob = date('Y-m-d');
-                    if (empty($passport_photo)) $passport_photo = '';
-                    if (empty($drivers_licence)) $drivers_licence = '';
-                    if (empty($utility_bill)) $utility_bill = '';
-                    if (empty($selfie)) $selfie = '';
-                    if (empty($whatsapp)) $whatsapp = $phone;
-
-                    $types = "ssssssssssssiiiiiiidsiisssisssssiiiiiiiisss";
-
-                    mysqli_stmt_bind_param($stmt, $types,
-                        $full_name, $email, $phone, $password_hash, $whatsapp, $dob, $gender, $driver_type, $state, $lga,
-                        $preferred_work_state, $preferred_work_lga, $country_id, $state_id, $lga_id, $preferred_work_state_id, $preferred_work_lga_id,
-                        $willing_to_relocate, $years_experience,
-                        $salary_expectation, $employment_preference, $can_ride_manual, $can_ride_automatic,
-                        $license_class, $nin, $emergency_contact, $available_immediately,
-                        $passport_photo, $drivers_licence, $utility_bill, $selfie, $answers_json,
-                        $final_overall, $score_data['integrity'], $score_data['reliability'], $score_data['professionalism'],
-                        $score_data['customer_care'], $score_data['financial'], $score_data['responsibility'], $experience_score,
-                        $score_data['risk'], $score_data['recommendation'], $status
-                    );
-
-                    if (mysqli_stmt_execute($stmt)) {
-                        $driver_id = mysqli_insert_id($conn);
-                        update_profile_completion($conn, $driver_id);
-                        
-                        // Auto-verify email (verification disabled for now)
-                        @mysqli_query($conn, "UPDATE drivers SET email_verified=1 WHERE id=" . (int)$driver_id);
-                        google_link_new_account($conn, 'driver', (int)$driver_id, $email);
-
-                        // Auto-login the driver
-                        $_SESSION['driver_id'] = $driver_id;
-                        $_SESSION['driver_name'] = $full_name;
-                        $_SESSION['driver_email'] = $email;
-                        $_SESSION['driver_phone'] = $phone;
-                        
-                        // Email notifications
-                        $body = email_template('Registration Received',
-                            '<p>Hi '.sanitize($full_name).',</p>
-                            <p>Your SpringHire driver registration has been received. We will review your documents and SpringTrust™ assessment within 24–48 hours.</p>
-                            <p>You will appear in employer search once approved and profile is 80%+ complete.</p>
-                            <p><strong>Optional:</strong> Upgrade to Verified+ for higher ranking (₦'.number_format(VERIFIED_PLUS_PRICE).' launch price).</p>');
-                        send_email($email, 'SpringHire — Registration Received', $body);
-                        notify_admin('New Driver Registration: '.$full_name, '<p>'.sanitize($full_name).' ('.sanitize($driver_type).') registered from '.sanitize($state).'.</p>');
-                        send_notification($conn, 0, 'admin', 'new_driver', 'New Driver: ' . $full_name, $full_name . ' (' . $driver_type . ') from ' . $state, 'admin/drivers.php?view=' . (int)$driver_id);
-                        audit_log($conn, 'driver_registration', $full_name . ' (' . $driver_type . ') from ' . $state);
-
-                        // Clear registration draft and redirect to driver dashboard
-                        unset($_SESSION['reg_draft'], $_SESSION['reg_current_step']);
-                        header('Location: driver-dashboard.php');
-                        exit;
-                    } else {
-                        $error_msg = "Database error: " . mysqli_stmt_error($stmt);
-                    }
-                    mysqli_stmt_close($stmt);
-                } else {
-                    $error_msg = "Prepare failed: " . mysqli_error($conn);
-                }
-            } else {
-                $error_msg = 'Service temporarily unavailable. Please try again later.';
-            }
-        } else {
-            // Go to first step with errors
-            $current_step = array_key_first($step_errors);
-            $_SESSION['reg_current_step'] = $current_step;
-        }
+$me = driver_logged_in() ? ob_driver($conn, (int)$_SESSION['driver_id']) : null;
+$mode = 'quick';
+if ($me) {
+    if ((int)($me['onboarding_step'] ?? 0) === 0) {
+        header('Location: driver-dashboard.php');
+        exit;
     }
+    $mode = 'finish';
+}
+
+// ---------- Part 1: quick account ----------
+if ($mode === 'quick' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['quick_signup'])) {
+    $quick['full_name'] = trim($_POST['full_name'] ?? '');
+    $quick['email'] = trim($_POST['email'] ?? '');
+    $quick['phone'] = trim($_POST['phone'] ?? '');
+    $password = (string)($_POST['password'] ?? '');
+
+    if (strlen($quick['full_name']) < 2) $quick_errors['full_name'] = 'Please enter your full name.';
+    if (!filter_var($quick['email'], FILTER_VALIDATE_EMAIL)) {
+        $quick_errors['email'] = 'Please enter a valid email address (e.g. you@example.com).';
+    } elseif ($conn && email_exists($conn, $quick['email'], 'drivers')) {
+        $quick_errors['email'] = 'An account with this email already exists. Please log in instead.';
+    }
+    if (!validate_ng_phone($quick['phone'])) {
+        $quick_errors['phone'] = 'Please enter a valid Nigerian phone number (e.g. 08012345678).';
+    } elseif ($conn && phone_exists($conn, $quick['phone'], 'drivers')) {
+        $quick_errors['phone'] = 'An account with this phone number already exists. Please log in instead.';
+    }
+    if (($pw_err = validate_password_strength($password)) !== '') $quick_errors['password'] = $pw_err;
+
+    if (!$quick_errors && $conn) {
+        $phone = normalize_ng_phone($quick['phone']) ?: $quick['phone'];
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $stmt = mysqli_prepare($conn, "INSERT INTO drivers (full_name, email, phone, whatsapp, password, state, lga, status, onboarding_step, email_verified)
+                                       VALUES (?,?,?,?,?,'','','pending',1,1)");
+        mysqli_stmt_bind_param($stmt, 'sssss', $quick['full_name'], $quick['email'], $phone, $phone, $hash);
+        if (mysqli_stmt_execute($stmt)) {
+            $driver_id = (int)mysqli_insert_id($conn);
+            mysqli_stmt_close($stmt);
+            google_link_new_account($conn, 'driver', $driver_id, $quick['email']);
+            update_profile_completion($conn, $driver_id);
+            session_regenerate_id(true);
+            $_SESSION['driver_id'] = $driver_id;
+            $_SESSION['driver_name'] = $quick['full_name'];
+            $_SESSION['driver_email'] = $quick['email'];
+            $_SESSION['driver_phone'] = $phone;
+            $_SESSION['fb_event'] = 'Lead';
+            ob_track($conn, 'account_created', 0, $driver_id);
+            // Admin sees new sign-ups straight away, so drivers who stop early can be followed up.
+            send_notification($conn, 0, 'admin', 'new_driver', 'New driver sign-up: ' . $quick['full_name'],
+                $quick['full_name'] . ' created an account (' . $phone . '). Profile not finished yet.', 'admin/drivers.php?view=' . $driver_id);
+            audit_log($conn, 'driver_signup_started', $quick['full_name'] . ' (' . $phone . ')');
+            header('Location: register.php');
+            exit;
+        }
+        mysqli_stmt_close($stmt);
+        $error_msg = 'We could not create your account. Please try again.';
+    } elseif (!$conn) {
+        $error_msg = 'Service temporarily unavailable. Please try again later.';
+    }
+}
+
+// ---------- Part 2: finish profile, one saved step at a time ----------
+$current_step = 1;
+$draft = [];
+if ($mode === 'finish') {
+    $driver_id = (int)$me['id'];
+    $next_needed = max(1, min(4, (int)$me['onboarding_step']));
+    // Drivers may go back to an earlier step, but not skip ahead of what they have done.
+    $current_step = (int)($_GET['step'] ?? $_POST['current_step'] ?? $next_needed);
+    $current_step = max(1, min($next_needed, $current_step));
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_step'])) {
+        $step_errors[$current_step] = validate_registration_step($current_step, $_POST, $_FILES, $conn, $me);
+        if (empty($step_errors[$current_step])) {
+            if (save_onboarding_step($conn, $me, $current_step, $_POST)) {
+                ob_track($conn, 'step_saved', $current_step, $driver_id);
+                if ($current_step === 4) {
+                    finish_onboarding($conn, $driver_id);
+                    ob_track($conn, 'completed', 0, $driver_id);
+                    $_SESSION['fb_event'] = 'CompleteRegistration';
+                    $_SESSION['onboarding_done'] = 1;
+                    header('Location: driver-dashboard.php');
+                    exit;
+                }
+                header('Location: register.php?step=' . ($current_step + 1));
+                exit;
+            }
+            if ($error_msg === '') $error_msg = 'We could not save this step. Please try again.';
+        }
+        $me = ob_driver($conn, $driver_id);
+    }
+    // Prefill every step from what is already saved.
+    $draft = $me;
+    $answers = json_decode((string)($me['assessment_answers'] ?? ''), true);
+    if (is_array($answers)) $draft = array_merge($draft, $answers);
+    if (!empty($step_errors[$current_step])) $draft = array_merge($draft, $_POST);
+    ob_track($conn, 'step_view', $current_step, $driver_id);
 } else {
-    // GET request - restore step from session or default to 1
-    $current_step = $_SESSION['reg_current_step'] ?? 1;
+    ob_track($conn, 'signup_view');
 }
 
 /**
- * Validate a specific registration step
- * Returns array of field => error_message
+ * Validate one step of the finish-profile flow.
+ * Returns array of field => error message.
  */
-function validate_registration_step($step, $post, $files, $conn) {
+function validate_registration_step($step, $post, $files, $conn, $me = []) {
     $errors = [];
-    
+
     if ($step === 1) {
-        // Personal Information
-        $full_name = trim($post['full_name'] ?? '');
-        $email = trim($post['email'] ?? '');
-        $phone = trim($post['phone'] ?? '');
-        $whatsapp = trim($post['whatsapp'] ?? $phone);
-        $password = trim($post['password'] ?? '');
-        $dob = $post['dob'] ?? '';
-        $gender = $post['gender'] ?? '';
-        $driver_type = $post['driver_type'] ?? '';
-        $emergency_contact = trim($post['emergency_contact'] ?? '');
-        
-        if ($full_name === '') {
-            $errors['full_name'] = 'Full name is required.';
-        } elseif (strlen($full_name) < 2) {
-            $errors['full_name'] = 'Full name must be at least 2 characters.';
-        }
-        
-        if ($email === '') {
-            $errors['email'] = 'Email address is required.';
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'Please enter a valid email address (e.g. you@example.com).';
-        } elseif ($conn && email_exists($conn, $email, 'drivers')) {
-            $errors['email'] = 'An account with this email already exists. Please login or use a different email.';
-        }
-        
-        if ($phone === '') {
-            $errors['phone'] = 'Phone number is required.';
-        } elseif (!validate_ng_phone($phone)) {
-            $errors['phone'] = 'Please enter a valid Nigerian phone number (e.g. 08012345678 or 2348012345678).';
-        } elseif ($conn && phone_exists($conn, $phone, 'drivers')) {
-            $errors['phone'] = 'An account with this phone number already exists. Please login or use a different number.';
-        }
-        
+        $whatsapp = trim($post['whatsapp'] ?? '');
         if ($whatsapp === '') {
             $errors['whatsapp'] = 'WhatsApp number is required.';
         } elseif (!validate_ng_phone($whatsapp)) {
             $errors['whatsapp'] = 'Please enter a valid WhatsApp number (e.g. 08012345678).';
         }
-        
-        if ($password === '') {
-            $errors['password'] = 'Password is required.';
-        } else {
-            $pw_err = validate_password_strength($password);
-            if ($pw_err !== '') {
-                $errors['password'] = $pw_err;
-            }
-        }
-        
-        if ($dob === '') {
-            $errors['dob'] = 'Date of birth is required.';
-        }
-        
-        if ($gender === '') {
-            $errors['gender'] = 'Please select your gender.';
-        }
-        
-        if ($driver_type === '') {
-            $errors['driver_type'] = 'Please select a driver type.';
-        }
-        
+        if (($post['dob'] ?? '') === '') $errors['dob'] = 'Date of birth is required.';
+        if (($post['gender'] ?? '') === '') $errors['gender'] = 'Please select your gender.';
+        if (($post['driver_type'] ?? '') === '') $errors['driver_type'] = 'Please select a driver type.';
+        $emergency_contact = trim($post['emergency_contact'] ?? '');
         if ($emergency_contact === '') {
             $errors['emergency_contact'] = 'Emergency contact is required. Please provide name and phone number.';
         } elseif (strlen($emergency_contact) < 7) {
             $errors['emergency_contact'] = 'Emergency contact seems too short. Please include name and phone number.';
         }
-        
+
     } elseif ($step === 2) {
-        // Location, Experience & Preferences
-        $state_id = (int)($post['state_id'] ?? 0);
-        $lga_id = (int)($post['lga_id'] ?? 0);
-        $years_experience = (int)($post['years_experience'] ?? 0);
-        $employment_preference = $post['employment_preference'] ?? '';
+        if ((int)($post['state_id'] ?? 0) === 0) $errors['state_id'] = 'Please select your state.';
+        if ((int)($post['lga_id'] ?? 0) === 0) $errors['lga_id'] = 'Please select your LGA.';
+        if (($post['employment_preference'] ?? '') === '') $errors['employment_preference'] = 'Please select your employment preference.';
         $nin = trim($post['nin'] ?? '');
-        
-        if ($state_id === 0) {
-            $errors['state_id'] = 'Please select your state.';
-        }
-        
-        if ($lga_id === 0) {
-            $errors['lga_id'] = 'Please select your LGA.';
-        }
-        
-        if ($employment_preference === '') {
-            $errors['employment_preference'] = 'Please select your employment preference.';
-        }
-        
         if ($nin === '') {
             $errors['nin'] = 'NIN (National Identification Number) is required.';
         } elseif (!preg_match('/^\d{11}$/', $nin)) {
             $errors['nin'] = 'NIN must be exactly 11 digits. Please enter a valid NIN.';
         }
-        
+
     } elseif ($step === 3) {
-        // Documents
-        $passport_photo = $files['passport_photo'] ?? null;
-        $drivers_licence = $files['drivers_licence'] ?? null;
-        $utility_bill = $files['utility_bill'] ?? null;
-        $selfie = $files['selfie'] ?? null;
-        
-        if (!$passport_photo || $passport_photo['error'] === 4 || $passport_photo['size'] === 0) {
-            $errors['passport_photo'] = 'Passport photo is required. Please upload a clear photo of yourself.';
-        } elseif ($passport_photo['error'] !== 0) {
-            $errors['passport_photo'] = 'Error uploading passport photo. Please try again.';
-        } elseif ($passport_photo['size'] > 5 * 1024 * 1024) {
-            $errors['passport_photo'] = 'Passport photo must be under 5MB.';
-        }
-        
-        if (!$drivers_licence || $drivers_licence['error'] === 4 || $drivers_licence['size'] === 0) {
-            $errors['drivers_licence'] = 'Driver\'s licence is required. Please upload a clear image or PDF.';
-        } elseif ($drivers_licence['error'] !== 0) {
-            $errors['drivers_licence'] = 'Error uploading driver\'s licence. Please try again.';
-        } elseif ($drivers_licence['size'] > 5 * 1024 * 1024) {
-            $errors['drivers_licence'] = 'Driver\'s licence must be under 5MB.';
-        }
-        
-        if (!$utility_bill || $utility_bill['error'] === 4 || $utility_bill['size'] === 0) {
-            $errors['utility_bill'] = 'Utility bill is required. Please upload a recent bill (not older than 3 months).';
-        } elseif ($utility_bill['error'] !== 0) {
-            $errors['utility_bill'] = 'Error uploading utility bill. Please try again.';
-        } elseif ($utility_bill['size'] > 5 * 1024 * 1024) {
-            $errors['utility_bill'] = 'Utility bill must be under 5MB.';
-        }
-        
-        if (!$selfie || $selfie['error'] === 4 || $selfie['size'] === 0) {
-            $errors['selfie'] = 'Selfie with licence is required. Please hold your licence next to your face and take a photo.';
-        } elseif ($selfie['error'] !== 0) {
-            $errors['selfie'] = 'Error uploading selfie. Please try again.';
-        } elseif ($selfie['size'] > 5 * 1024 * 1024) {
-            $errors['selfie'] = 'Selfie must be under 5MB.';
-        }
-        
-    } elseif ($step === 4) {
-        // SpringTrust Assessment
-        for ($i = 1; $i <= 10; $i++) {
-            $answer = $post['q'.$i] ?? '';
-            if ($answer === '' || $answer === null) {
-                $errors['q'.$i] = 'Please answer question ' . $i . '.';
+        // A document already saved does not have to be uploaded again. Utility bill is optional.
+        $docs = [
+            'passport_photo'  => ['Passport photo', true],
+            'drivers_licence' => ["Driver's licence", true],
+            'selfie'          => ['Selfie with licence', true],
+            'utility_bill'    => ['Utility bill', false],
+        ];
+        foreach ($docs as $field => [$label, $required]) {
+            $f = $files[$field] ?? null;
+            $sent = $f && $f['error'] !== 4 && $f['size'] > 0;
+            if (!$sent) {
+                if ($required && empty($me[$field])) $errors[$field] = $label . ' is required.';
+                continue;
+            }
+            if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE || $f['size'] > 5 * 1024 * 1024) {
+                $errors[$field] = $label . ' must be under 5MB.';
+            } elseif ($f['error'] !== 0) {
+                $errors[$field] = 'Error uploading ' . strtolower($label) . '. Please try again.';
             }
         }
+
+    } elseif ($step === 4) {
+        for ($i = 1; $i <= 10; $i++) {
+            if (($post['q' . $i] ?? '') === '') $errors['q' . $i] = 'Please answer question ' . $i . '.';
+        }
     }
-    
+
     return $errors;
+}
+
+/** Save one validated step to the driver's row and move onboarding_step forward. */
+function save_onboarding_step($conn, array $me, int $step, array $post): bool {
+    if (!$conn) return false;
+    $id = (int)$me['id'];
+    $next = max((int)$me['onboarding_step'], $step + 1);
+    if ($step === 4) $next = 4; // finish_onboarding() sets it to 0
+    $ok = false;
+
+    if ($step === 1) {
+        $whatsapp = normalize_ng_phone(trim($post['whatsapp'] ?? '')) ?: trim($post['whatsapp'] ?? '');
+        $gender = in_array($post['gender'] ?? '', ['Male', 'Female', 'Other'], true) ? $post['gender'] : 'Other';
+        $driver_type = trim($post['driver_type'] ?? '');
+        $dob = $post['dob'] ?? null;
+        $ec = trim($post['emergency_contact'] ?? '');
+        $stmt = mysqli_prepare($conn, "UPDATE drivers SET whatsapp=?, dob=?, gender=?, driver_type=?, emergency_contact=?, onboarding_step=? WHERE id=?");
+        mysqli_stmt_bind_param($stmt, 'sssssii', $whatsapp, $dob, $gender, $driver_type, $ec, $next, $id);
+        $ok = mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+    } elseif ($step === 2) {
+        $state = trim($post['state'] ?? '');
+        $lga = trim($post['lga'] ?? '');
+        $state_id = (int)($post['state_id'] ?? 0);
+        $lga_id = (int)($post['lga_id'] ?? 0);
+        // Fill the text names from the IDs if the browser did not send them.
+        if ($state === '' && $state_id > 0) {
+            $r = @mysqli_query($conn, "SELECT name FROM states WHERE id=$state_id LIMIT 1");
+            if ($r && ($row = mysqli_fetch_assoc($r))) $state = $row['name'];
+        }
+        if ($lga === '' && $lga_id > 0) {
+            $r = @mysqli_query($conn, "SELECT name FROM lgas WHERE id=$lga_id LIMIT 1");
+            if ($r && ($row = mysqli_fetch_assoc($r))) $lga = $row['name'];
+        }
+        $pw_state_id = (int)($post['preferred_work_state_id'] ?? 0);
+        $pw_lga_id = (int)($post['preferred_work_lga_id'] ?? 0);
+        $pw_state = trim($post['preferred_work_state'] ?? '') ?: $state;
+        $pw_lga = trim($post['preferred_work_lga'] ?? '') ?: $lga;
+        $country_id = (int)($post['country_id'] ?? 0);
+        $years = (int)($post['years_experience'] ?? 0);
+        $salary = ($post['salary_expectation'] ?? '') !== '' ? (float)$post['salary_expectation'] : 0;
+        $pref = in_array($post['employment_preference'] ?? '', ['Salary', 'Remittance', 'Either'], true) ? $post['employment_preference'] : 'Either';
+        $license = trim($post['license_class'] ?? '');
+        $nin = trim($post['nin'] ?? '');
+        $avail = isset($post['available_immediately']) ? 1 : 0;
+        $manual = isset($post['can_ride_manual']) ? 1 : 0;
+        $auto = isset($post['can_ride_automatic']) ? 1 : 0;
+        $relocate = isset($post['willing_to_relocate']) ? 1 : 0;
+        $stmt = mysqli_prepare($conn, "UPDATE drivers SET state=?, lga=?, country_id=?, state_id=?, lga_id=?, preferred_work_state=?, preferred_work_lga=?,
+            preferred_work_state_id=?, preferred_work_lga_id=?, years_experience=?, salary_expectation=?, employment_preference=?, license_class=?, nin=?,
+            available_immediately=?, can_ride_manual=?, can_ride_automatic=?, willing_to_relocate=?, onboarding_step=? WHERE id=?");
+        mysqli_stmt_bind_param($stmt, 'ssiiissiiidsssiiiiii', $state, $lga, $country_id, $state_id, $lga_id, $pw_state, $pw_lga,
+            $pw_state_id, $pw_lga_id, $years, $salary, $pref, $license, $nin, $avail, $manual, $auto, $relocate, $next, $id);
+        $ok = mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+    } elseif ($step === 3) {
+        $folders = ['passport_photo' => 'passport', 'drivers_licence' => 'licence', 'utility_bill' => 'utility', 'selfie' => 'selfie'];
+        $sets = [];
+        $vals = [];
+        foreach ($folders as $field => $folder) {
+            if (empty($_FILES[$field]) || $_FILES[$field]['error'] === 4) continue;
+            $path = handle_upload($field, $folder);
+            if (!$path) { $GLOBALS['error_msg'] = 'That file type is not accepted. Please upload a JPG, PNG, WEBP or PDF under 5MB.'; return false; }
+            $sets[] = "$field=?";
+            $vals[] = $path;
+        }
+        $sets[] = 'onboarding_step=?';
+        $vals[] = $next;
+        $vals[] = $id;
+        $stmt = mysqli_prepare($conn, 'UPDATE drivers SET ' . implode(', ', $sets) . ' WHERE id=?');
+        $types = str_repeat('s', count($vals) - 2) . 'ii';
+        mysqli_stmt_bind_param($stmt, $types, ...$vals);
+        $ok = mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+    } elseif ($step === 4) {
+        $answers = [];
+        for ($i = 1; $i <= 10; $i++) $answers['q' . $i] = in_array($post['q' . $i] ?? '', ['a', 'b', 'c', 'd'], true) ? $post['q' . $i] : 'a';
+        $score = calculate_springscore($answers);
+        $exp = calculate_experience_score((int)($me['years_experience'] ?? 0));
+        $overall = (int)round(($score['overall'] * 0.9) + ($exp * 0.1));
+        $json = json_encode($answers);
+        $stmt = mysqli_prepare($conn, "UPDATE drivers SET assessment_answers=?, overall_score=?, integrity_score=?, reliability_score=?, professionalism_score=?,
+            customer_care_score=?, financial_score=?, responsibility_score=?, experience_score=?, risk_level=?, recommendation=? WHERE id=?");
+        mysqli_stmt_bind_param($stmt, 'siiiiiiiissi', $json, $overall, $score['integrity'], $score['reliability'], $score['professionalism'],
+            $score['customer_care'], $score['financial'], $score['responsibility'], $exp, $score['risk'], $score['recommendation'], $id);
+        $ok = mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+    }
+
+    if ($ok) update_profile_completion($conn, $id);
+    return (bool)$ok;
+}
+
+/** Last step done: mark onboarding finished and send the usual registration messages. */
+function finish_onboarding($conn, int $id): void {
+    @mysqli_query($conn, "UPDATE drivers SET onboarding_step=0 WHERE id=" . $id);
+    update_profile_completion($conn, $id);
+    $d = ob_driver($conn, $id);
+    if (!$d) return;
+    $body = email_template('Registration Received',
+        '<p>Hi ' . sanitize($d['full_name']) . ',</p>
+        <p>Your SpringHire driver registration has been received. We will review your documents and SpringTrust™ assessment within 24–48 hours.</p>
+        <p>You will appear in employer search once approved and profile is 80%+ complete.</p>
+        <p><strong>Optional:</strong> Upgrade to Verified+ for higher ranking (₦' . number_format(VERIFIED_PLUS_PRICE) . ' launch price).</p>');
+    send_email($d['email'], 'SpringHire — Registration Received', $body);
+    notify_admin('New Driver Registration: ' . $d['full_name'], '<p>' . sanitize($d['full_name']) . ' (' . sanitize($d['driver_type']) . ') registered from ' . sanitize($d['state']) . '.</p>');
+    send_notification($conn, 0, 'admin', 'new_driver', 'Driver profile completed: ' . $d['full_name'], $d['full_name'] . ' (' . $d['driver_type'] . ') from ' . $d['state'] . ' is ready for review.', 'admin/drivers.php?view=' . $id);
+    audit_log($conn, 'driver_registration', $d['full_name'] . ' (' . $d['driver_type'] . ') from ' . $d['state']);
 }
 
 require_once 'includes/header.php';
@@ -387,11 +355,59 @@ require_once 'includes/header.php';
           </div>
         </div>
       </div>
-    <?php else: ?>
+    <?php elseif ($mode === 'quick'): ?>
     <div class="section-head" data-aos="fade-up">
       <span class="kicker"><i class="fa-solid fa-user-plus"></i> Free Registration</span>
       <h2>Register as a Driver</h2>
-      <p>Complete 4 steps. Get your SpringTrust™ score. Get hired across Nigeria. 100% free.</p>
+      <p>Create your free account in 1 minute. Get hired across Nigeria.</p>
+    </div>
+    <?php if ($error_msg): ?><div class="form-wrap" style="max-width:460px"><div class="alert alert-error"><?php echo sanitize($error_msg); ?></div></div><?php endif; ?>
+    <div class="form-wrap" style="max-width:460px" data-aos="fade-up">
+      <div class="form-card" style="padding:28px">
+        <?php if ($google_signup): ?>
+          <div class="alert alert-info" style="font-size:13px;margin-bottom:16px">
+            <i class="fa-brands fa-google"></i> Signed in with Google as <strong><?php echo sanitize($google_signup['email']); ?></strong>. Add your phone number and a password to create your account.
+          </div>
+        <?php else: ?>
+          <?php echo google_button('driver', 'Sign up with Google'); ?>
+          <?php echo google_divider(); ?>
+        <?php endif; ?>
+        <form method="POST" novalidate>
+          <div class="form-group">
+            <label>Full Name *</label>
+            <input type="text" name="full_name" class="input" required autocomplete="name" placeholder="e.g. Tunde Adebayo" value="<?php echo sanitize($quick['full_name']); ?>">
+            <?php if (!empty($quick_errors['full_name'])): ?><span class="field-error"><?php echo sanitize($quick_errors['full_name']); ?></span><?php endif; ?>
+          </div>
+          <div class="form-group">
+            <label>Phone Number (WhatsApp) *</label>
+            <input type="tel" name="phone" class="input" required autocomplete="tel" inputmode="tel" placeholder="080..." value="<?php echo sanitize($quick['phone']); ?>">
+            <?php if (!empty($quick_errors['phone'])): ?><span class="field-error"><?php echo sanitize($quick_errors['phone']); ?></span><?php endif; ?>
+          </div>
+          <div class="form-group">
+            <label>Email *</label>
+            <input type="email" name="email" class="input" required autocomplete="email" placeholder="you@example.com" value="<?php echo sanitize($quick['email']); ?>">
+            <?php if (!empty($quick_errors['email'])): ?><span class="field-error"><?php echo sanitize($quick_errors['email']); ?></span><?php endif; ?>
+          </div>
+          <div class="form-group">
+            <label>Password *</label>
+            <input type="password" name="password" class="input" required autocomplete="new-password" minlength="6" placeholder="Min 6 characters">
+            <?php if (!empty($quick_errors['password'])): ?><span class="field-error"><?php echo sanitize($quick_errors['password']); ?></span><?php endif; ?>
+          </div>
+          <button type="submit" name="quick_signup" value="1" class="btn btn-primary btn-block btn-lg"><i class="fa-solid fa-user-plus"></i> Create Free Account</button>
+        </form>
+        <ul style="list-style:none;margin:18px 0 0;padding:0;display:grid;gap:6px;font-size:13px;color:var(--gray-600)">
+          <li><i class="fa-solid fa-check" style="color:var(--success)"></i> 100% free for drivers and riders</li>
+          <li><i class="fa-solid fa-check" style="color:var(--success)"></i> Finish your profile at your own pace. Your progress is saved after every step.</li>
+          <li><i class="fa-solid fa-lock" style="color:var(--gray-400)"></i> Your NIN and documents are only used to verify you. Employers never see them. <a href="privacy.php">Privacy</a></li>
+        </ul>
+        <p style="text-align:center;margin:16px 0 0;font-size:13px;color:var(--gray-500)">Already registered? <a href="driver-login.php" style="color:var(--primary);font-weight:600">Log in</a></p>
+      </div>
+    </div>
+    <?php else: ?>
+    <div class="section-head" data-aos="fade-up">
+      <span class="kicker"><i class="fa-solid fa-user-check"></i> Step <?php echo (int)$current_step; ?> of 4</span>
+      <h2>Finish your driver profile</h2>
+      <p>Hi <?php echo sanitize(strtok((string)($me['full_name'] ?? ''), ' ')); ?>, your account is created. Each step is saved when you press Next, so you can stop and come back any time by logging in.</p>
     </div>
 
     <?php if ($error_msg): ?><div class="form-wrap"><div class="alert alert-error"><?php echo sanitize($error_msg); ?></div></div><?php endif; ?>
@@ -408,20 +424,12 @@ require_once 'includes/header.php';
         <span>Personal</span><span>Location & Job</span><span>Documents</span><span>SpringTrust™</span>
       </div>
 
-      <form method="POST" enctype="multipart/form-data" class="form-card" id="registrationForm">
+      <form method="POST" enctype="multipart/form-data" class="form-card" id="registrationForm" data-server-steps="1">
         <input type="hidden" name="current_step" value="<?php echo (int)$current_step; ?>">
-        
+
+        <?php if ($current_step === 1): ?>
         <!-- Step 1 -->
-        <div class="step <?php echo $current_step === 1 ? 'active' : ''; ?>">
-          <?php if ($google_signup): ?>
-            <div class="alert alert-info" style="margin-bottom:16px;font-size:13px">
-              <i class="fa-brands fa-google"></i> Signed in with Google as <strong><?php echo sanitize($google_signup['email']); ?></strong>.
-              Finish the steps below to create your driver account. Next time you can log in with Google.
-            </div>
-          <?php elseif ($current_step === 1): ?>
-            <?php echo google_button('driver', 'Sign up with Google'); ?>
-            <?php echo google_divider(); ?>
-          <?php endif; ?>
+        <div class="step active">
           <h3 style="margin-bottom:16px">Personal Information</h3>
           <?php if (isset($step_errors[1]) && !empty($step_errors[1])): ?>
             <div class="alert alert-error" style="margin-bottom:16px">
@@ -434,29 +442,9 @@ require_once 'includes/header.php';
             </div>
           <?php endif; ?>
           <div class="form-grid">
-            <div class="form-group full">
-              <label>Full Name *</label>
-              <input type="text" name="full_name" class="input" required placeholder="e.g. Tunde Adebayo" value="<?php echo sanitize($draft['full_name'] ?? ''); ?>">
-              <span class="field-error" data-field="full_name"></span>
-            </div>
-            <div class="form-group">
-              <label>Email *</label>
-              <input type="email" name="email" class="input" required placeholder="you@example.com" value="<?php echo sanitize($draft['email'] ?? ''); ?>">
-              <span class="field-error" data-field="email"></span>
-            </div>
-            <div class="form-group">
-              <label>Phone *</label>
-              <input type="tel" name="phone" class="input" required placeholder="080..." value="<?php echo sanitize($draft['phone'] ?? ''); ?>">
-              <span class="field-error" data-field="phone"></span>
-            </div>
-            <div class="form-group">
-              <label>Password *</label>
-              <input type="password" name="password" class="input" required placeholder="Min 6 characters" minlength="6">
-              <span class="field-error" data-field="password"></span>
-            </div>
             <div class="form-group">
               <label>WhatsApp Number *</label>
-              <input type="tel" name="whatsapp" class="input" required placeholder="080... or 23480..." value="<?php echo sanitize($draft['whatsapp'] ?? ''); ?>">
+              <input type="tel" name="whatsapp" class="input" required placeholder="080... or 23480..." value="<?php echo sanitize($draft['whatsapp'] ?? ($draft['phone'] ?? '')); ?>">
               <span class="help-text">Employers will click to chat you directly on WhatsApp after unlocking your contact.</span>
               <span class="field-error" data-field="whatsapp"></span>
             </div>
@@ -492,12 +480,14 @@ require_once 'includes/header.php';
             </div>
           </div>
           <div style="margin-top:18px;display:flex;justify-content:flex-end">
-            <button type="submit" name="go_next" class="btn btn-primary btn-next">Next <i class="fa-solid fa-arrow-right"></i></button>
+            <button type="submit" name="save_step" value="1" class="btn btn-primary">Save &amp; Next <i class="fa-solid fa-arrow-right"></i></button>
           </div>
         </div>
+        <?php endif; ?>
 
+        <?php if ($current_step === 2): ?>
         <!-- Step 2 -->
-        <div class="step <?php echo $current_step === 2 ? 'active' : ''; ?>">
+        <div class="step active">
           <h3 style="margin-bottom:16px">Location, Experience & Preferences</h3>
           <?php if (isset($step_errors[2]) && !empty($step_errors[2])): ?>
             <div class="alert alert-error" style="margin-bottom:16px">
@@ -553,14 +543,14 @@ require_once 'includes/header.php';
             <div class="form-group">
               <label>Years of Experience *</label>
               <select name="years_experience" class="input" required>
-                <option value="0">Less than 1 year</option>
-                <option value="1">1 year</option>
-                <option value="2">2 years</option>
-                <option value="3">3 years</option>
-                <option value="4">4 years</option>
-                <option value="5">5 years</option>
-                <option value="6">6 years</option>
-                <option value="7">7+ years</option>
+                <option value="0" <?php echo (string)($draft['years_experience'] ?? '') === '0' ? 'selected' : ''; ?>>Less than 1 year</option>
+                <option value="1" <?php echo (string)($draft['years_experience'] ?? '') === '1' ? 'selected' : ''; ?>>1 year</option>
+                <option value="2" <?php echo (string)($draft['years_experience'] ?? '') === '2' ? 'selected' : ''; ?>>2 years</option>
+                <option value="3" <?php echo (string)($draft['years_experience'] ?? '') === '3' ? 'selected' : ''; ?>>3 years</option>
+                <option value="4" <?php echo (string)($draft['years_experience'] ?? '') === '4' ? 'selected' : ''; ?>>4 years</option>
+                <option value="5" <?php echo (string)($draft['years_experience'] ?? '') === '5' ? 'selected' : ''; ?>>5 years</option>
+                <option value="6" <?php echo (string)($draft['years_experience'] ?? '') === '6' ? 'selected' : ''; ?>>6 years</option>
+                <option value="7" <?php echo (string)($draft['years_experience'] ?? '') === '7' ? 'selected' : ''; ?>>7+ years</option>
               </select>
               <span class="field-error" data-field="years_experience"></span>
             </div>
@@ -599,15 +589,17 @@ require_once 'includes/header.php';
             </div>
           </div>
           <div style="margin-top:18px;display:flex;justify-content:space-between">
-            <button type="submit" name="go_prev" class="btn btn-white btn-prev"><i class="fa-solid fa-arrow-left"></i> Back</button>
-            <button type="submit" name="go_next" class="btn btn-primary btn-next">Next <i class="fa-solid fa-arrow-right"></i></button>
+            <a href="register.php?step=1" class="btn btn-white"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            <button type="submit" name="save_step" value="1" class="btn btn-primary">Save &amp; Next <i class="fa-solid fa-arrow-right"></i></button>
           </div>
         </div>
+        <?php endif; ?>
 
+        <?php if ($current_step === 3): ?>
         <!-- Step 3 -->
-        <div class="step <?php echo $current_step === 3 ? 'active' : ''; ?>">
+        <div class="step active">
           <h3 style="margin-bottom:6px">Upload Documents</h3>
-          <p class="help-text" style="margin-bottom:14px">Max 5MB each. JPG, PNG, WEBP, PDF. All documents are manually verified.</p>
+          <p class="help-text" style="margin-bottom:14px">Max 5MB each. JPG, PNG, WEBP, PDF. You can take the photos with your phone camera. All documents are checked by our team and never shown to employers.</p>
           <?php if (isset($step_errors[3]) && !empty($step_errors[3])): ?>
             <div class="alert alert-error" style="margin-bottom:16px">
               <i class="fa-solid fa-circle-exclamation"></i> <strong>Please fix the following document upload errors:</strong>
@@ -619,35 +611,36 @@ require_once 'includes/header.php';
             </div>
           <?php endif; ?>
           <div class="form-grid">
+            <?php
+            $doc_fields = [
+                'passport_photo'  => ['Passport Photo', true, 'image/*', 'A clear photo of your face.'],
+                'drivers_licence' => ["Driver's Licence", true, 'image/*,.pdf', 'Front of your licence.'],
+                'selfie'          => ['Selfie with Licence', true, 'image/*', 'Hold your licence next to your face.'],
+                'utility_bill'    => ['Utility Bill (optional)', false, 'image/*,.pdf', 'Optional now. Needed later for the Verified+ badge.'],
+            ];
+            foreach ($doc_fields as $field => [$label, $required, $accept, $hint]):
+                $saved = !empty($draft[$field]);
+            ?>
             <div class="form-group">
-              <label>Passport Photo * <span class="file-name" style="font-weight:400;color:var(--gray-500)"><?php echo isset($draft['passport_photo']) ? '(Already uploaded)' : ''; ?></span></label>
-              <input type="file" name="passport_photo" class="file-input" accept="image/*" required>
-              <span class="field-error" data-field="passport_photo"></span>
+              <label><?php echo $label . ($required ? ' *' : ''); ?>
+                <?php if ($saved): ?><span style="font-weight:600;color:var(--success)"><i class="fa-solid fa-circle-check"></i> Saved</span><?php endif; ?>
+              </label>
+              <input type="file" name="<?php echo $field; ?>" class="file-input" accept="<?php echo $accept; ?>" <?php echo ($required && !$saved) ? 'required' : ''; ?>>
+              <span class="help-text"><?php echo $saved ? 'Already uploaded. Choose a new file only to replace it.' : $hint; ?></span>
+              <?php if (!empty($step_errors[3][$field])): ?><span class="field-error"><?php echo sanitize($step_errors[3][$field]); ?></span><?php endif; ?>
             </div>
-            <div class="form-group">
-              <label>Driver's Licence * <span class="file-name" style="font-weight:400;color:var(--gray-500)"><?php echo isset($draft['drivers_licence']) ? '(Already uploaded)' : ''; ?></span></label>
-              <input type="file" name="drivers_licence" class="file-input" accept="image/*,.pdf" required>
-              <span class="field-error" data-field="drivers_licence"></span>
-            </div>
-            <div class="form-group">
-              <label>Utility Bill * <span class="file-name" style="font-weight:400;color:var(--gray-500)"><?php echo isset($draft['utility_bill']) ? '(Already uploaded)' : ''; ?></span></label>
-              <input type="file" name="utility_bill" class="file-input" accept="image/*,.pdf" required>
-              <span class="field-error" data-field="utility_bill"></span>
-            </div>
-            <div class="form-group">
-              <label>Selfie with Licence * <span class="file-name" style="font-weight:400;color:var(--gray-500)"><?php echo isset($draft['selfie']) ? '(Already uploaded)' : ''; ?></span></label>
-              <input type="file" name="selfie" class="file-input" accept="image/*" required>
-              <span class="field-error" data-field="selfie"></span>
-            </div>
+            <?php endforeach; ?>
           </div>
           <div style="margin-top:18px;display:flex;justify-content:space-between">
-            <button type="submit" name="go_prev" class="btn btn-white btn-prev"><i class="fa-solid fa-arrow-left"></i> Back</button>
-            <button type="submit" name="go_next" class="btn btn-primary btn-next">Next — Assessment <i class="fa-solid fa-brain"></i></button>
+            <a href="register.php?step=2" class="btn btn-white"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            <button type="submit" name="save_step" value="1" class="btn btn-primary">Save &amp; Next <i class="fa-solid fa-brain"></i></button>
           </div>
         </div>
+        <?php endif; ?>
 
+        <?php if ($current_step === 4): ?>
         <!-- Step 4: SpringTrust Assessment -->
-        <div class="step <?php echo $current_step === 4 ? 'active' : ''; ?>">
+        <div class="step active">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
             <div style="width:38px;height:38px;border-radius:10px;background:var(--dark);color:var(--accent);display:grid;place-items:center"><i class="fa-solid fa-brain"></i></div>
             <h3>SpringTrust™ Assessment</h3>
@@ -746,10 +739,11 @@ require_once 'includes/header.php';
           </div>
 
           <div style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-            <button type="submit" name="go_prev" class="btn btn-white btn-prev"><i class="fa-solid fa-arrow-left"></i> Back</button>
-            <button type="submit" name="submit_application" class="btn btn-primary btn-lg"><i class="fa-solid fa-paper-plane"></i> Submit Registration</button>
+            <a href="register.php?step=3" class="btn btn-white"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            <button type="submit" name="save_step" value="1" class="btn btn-primary btn-lg"><i class="fa-solid fa-paper-plane"></i> Submit Registration</button>
           </div>
         </div>
+        <?php endif; ?>
       </form>
     </div>
     <?php endif; ?>

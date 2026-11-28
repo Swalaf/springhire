@@ -12,6 +12,12 @@ $message = '';
 if ($conn) {
     if (isset($_GET['approve'])) {
         $id = (int)$_GET['approve'];
+        $ob = @mysqli_fetch_assoc(@mysqli_query($conn, "SELECT onboarding_step FROM drivers WHERE id=$id"));
+    }
+    if (isset($_GET['approve']) && (int)($ob['onboarding_step'] ?? 0) > 0) {
+        $message = "Driver #$id has not finished signing up yet (stopped at step " . (int)$ob['onboarding_step'] . " of 4), so they cannot be approved.";
+    } elseif (isset($_GET['approve'])) {
+        $id = (int)$_GET['approve'];
         $stmt = mysqli_prepare($conn, "UPDATE drivers SET status='approved' WHERE id=?");
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, "i", $id);
@@ -548,7 +554,7 @@ if (isset($_GET['view']) && $conn) {
             <td style="font-size:12px"><?php echo sanitize($d['lga']); ?>, <?php echo sanitize($d['state']); ?></td>
             <td><span style="font-weight:800;color:<?php echo get_score_color($d['overall_score']); ?>"><?php echo (int)$d['overall_score']; ?></span></td>
             <td><?php echo get_risk_badge($d['risk_level']); ?></td>
-            <td><span class="badge <?php echo $d['status']=='approved'?'badge-low':($d['status']=='pending'?'badge-medium':'badge-high'); ?>" style="text-transform:uppercase;font-size:10px"><?php echo $d['status']; ?></span></td>
+            <td><span class="badge <?php echo $d['status']=='approved'?'badge-low':($d['status']=='pending'?'badge-medium':'badge-high'); ?>" style="text-transform:uppercase;font-size:10px"><?php echo $d['status']; ?></span><?php if ((int)($d['onboarding_step'] ?? 0) > 0): ?><br><span class="badge badge-medium" style="font-size:9px;margin-top:3px">Signing up · step <?php echo (int)$d['onboarding_step']; ?>/4</span><?php endif; ?></td>
             <td style="font-size:11px"><?php echo sanitize($d['incident_status'] ?? 'No Incident'); ?></td>
             <td>
               <div style="display:flex;gap:4px;flex-wrap:wrap">

@@ -497,6 +497,52 @@ if ($googlebotHits === 0) { $insights[] = 'Googlebot has not been seen crawling 
   <div class="tx-chart"><canvas id="txTrend"></canvas></div>
 </div>
 
+<?php
+// Driver sign-up funnel (from includes/onboarding.php events) for the selected dates.
+$obRows = tx_rows($conn, "SELECT event, step, COUNT(DISTINCT visitor_id) n FROM onboarding_events WHERE DATE(created_at) BETWEEN ? AND ? GROUP BY event, step", 'ss', array($from, $to));
+$ob = array();
+foreach ((array)$obRows as $r) { $ob[$r['event'] . ':' . $r['step']] = (int)$r['n']; }
+$obFunnel = array(
+  'Opened driver sign-up' => $ob['signup_view:0'] ?? 0,
+  'Created account' => $ob['account_created:0'] ?? 0,
+  'Saved step 1 (personal)' => $ob['step_saved:1'] ?? 0,
+  'Saved step 2 (location & NIN)' => $ob['step_saved:2'] ?? 0,
+  'Saved step 3 (documents)' => $ob['step_saved:3'] ?? 0,
+  'Finished (assessment)' => $ob['completed:0'] ?? 0,
+);
+$obTop = max(1, reset($obFunnel));
+$obUnfinished = tx_rows($conn, "SELECT id, full_name, phone, onboarding_step, created_at FROM drivers WHERE onboarding_step > 0 ORDER BY created_at DESC LIMIT 15", '', array());
+?>
+<div class="tx-sec">Driver sign-up funnel</div>
+<div class="tx-grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px">
+  <div class="tx-card">
+    <h2>Where drivers stop</h2>
+    <?php foreach ($obFunnel as $label => $n): $w = round($n / $obTop * 100); ?>
+      <div style="margin:8px 0">
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span><?= htmlspecialchars($label) ?></span><strong><?= tx_n($n) ?></strong></div>
+        <div style="height:8px;background:rgba(127,127,127,.15);border-radius:4px;overflow:hidden"><div style="height:100%;width:<?= $w ?>%;background:#4f46e5"></div></div>
+      </div>
+    <?php endforeach; ?>
+    <p style="font-size:12px;opacity:.7;margin-top:10px">Counted from 28 Nov 2026, when step tracking started. Each person counts once per step.</p>
+  </div>
+  <div class="tx-card">
+    <h2>Unfinished sign-ups to follow up</h2>
+    <?php if (!$obUnfinished): ?><div class="tx-empty">None right now.</div><?php else: ?>
+    <table style="width:100%;font-size:13px;border-collapse:collapse">
+      <tr style="text-align:left;opacity:.7"><th>Driver</th><th>Phone</th><th>Stopped at</th><th>Joined</th></tr>
+      <?php foreach ($obUnfinished as $u): $wa = preg_replace('/\D/', '', (string)$u['phone']); if (strpos($wa, '0') === 0) $wa = '234' . substr($wa, 1); ?>
+      <tr style="border-top:1px solid rgba(127,127,127,.15)">
+        <td><a href="drivers.php?view=<?= (int)$u['id'] ?>"><?= htmlspecialchars($u['full_name']) ?></a></td>
+        <td><a href="https://wa.me/<?= htmlspecialchars($wa) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($u['phone']) ?></a></td>
+        <td>Step <?= (int)$u['onboarding_step'] ?> of 4</td>
+        <td><?= htmlspecialchars(date('j M', strtotime($u['created_at']))) ?></td>
+      </tr>
+      <?php endforeach; ?>
+    </table>
+    <?php endif; ?>
+  </div>
+</div>
+
 <div class="tx-sec">Where visitors come from</div>
 <div class="tx-grid tx-2">
   <div class="tx-card"><h2>Top sources</h2><?= tx_list($sources, 'source', 'source', 'visitors', 'Visitors', array('Sessions' => 'sessions')) ?></div>

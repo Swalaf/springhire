@@ -20,7 +20,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Multi-step form handler for registration with per-step validation
     const steps = document.querySelectorAll('.step');
-    if (steps.length) {
+    // The driver sign-up now saves each step on the server (one step per page), so the
+    // in-browser step switching below is only for forms that still use it.
+    if (steps.length && !document.querySelector('[data-server-steps]')) {
         let current = 0;
         const progress = document.querySelectorAll('.progress-step');
         const nextBtns = document.querySelectorAll('.btn-next');
@@ -235,7 +237,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (regForm && loadingOverlay) {
         regForm.addEventListener('submit', function (e) {
             // Only show overlay for final submission (not step navigation)
-            if (e.submitter && e.submitter.name === 'submit_application') {
+            if (e.submitter && (e.submitter.name === 'submit_application' || e.submitter.name === 'save_step')) {
                 // Only show overlay if HTML5 validation passes; otherwise the
                 // browser cancels submission and the spinner would stay forever.
                 if (regForm.checkValidity()) {
