@@ -25,6 +25,7 @@
         <a href="<?php echo BASE_URL; ?>/find-drivers.php">Find Drivers</a>
         <a href="<?php echo BASE_URL; ?>/login.php">Login</a>
         <a href="<?php echo BASE_URL; ?>/contact.php">Contact</a>
+        <a href="<?php echo BASE_URL; ?>/privacy.php">Privacy Policy</a>
       </div>
       <div class="footer-links">
         <h4>Driver Types</h4>
