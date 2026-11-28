@@ -101,7 +101,21 @@ if ($conn) {
 
     <div class="search-layout">
       <!-- Filters -->
-      <aside class="filter-panel" data-aos="fade-right">
+      <?php
+        // On phones the filters sit behind this button so drivers show first.
+        $active_filters = count(array_filter([$type, $state, $lga, $exp_min, $salary_max, $emp_pref, $score_min, $available, $license, $verified_plus, $featured]));
+        // Preselect the state dropdown (it is keyed by state ID).
+        $state_sel_id = '';
+        if ($state !== '' && $conn) {
+            $st = mysqli_prepare($conn, "SELECT id FROM states WHERE name=? LIMIT 1");
+            if ($st) { mysqli_stmt_bind_param($st, 's', $state); mysqli_stmt_execute($st); $rr = mysqli_fetch_assoc(mysqli_stmt_get_result($st)); $state_sel_id = $rr ? (string)$rr['id'] : ''; mysqli_stmt_close($st); }
+        }
+      ?>
+      <button type="button" class="btn btn-white btn-block filter-toggle" aria-expanded="false" aria-controls="filterPanel"
+        onclick="var p=document.getElementById('filterPanel');var o=p.classList.toggle('open');this.setAttribute('aria-expanded',o);this.querySelector('.ft-label').textContent=o?'Hide filters':'Filter drivers';">
+        <i class="fa-solid fa-sliders"></i> <span class="ft-label">Filter drivers</span><?php if ($active_filters): ?> <span class="badge badge-soft" style="margin-left:6px"><?php echo $active_filters; ?> on</span><?php endif; ?>
+      </button>
+      <aside class="filter-panel" id="filterPanel">
         <form method="GET" action="find-drivers.php">
           <h3 style="font-size:15px;margin-bottom:14px"><i class="fa-solid fa-sliders"></i> Filters</h3>
           
@@ -125,7 +139,7 @@ if ($conn) {
             </div>
             <div class="form-group">
               <label>State</label>
-              <select data-location="state" data-placeholder="State" data-selected="" class="input">
+              <select data-location="state" data-placeholder="State" data-selected="<?php echo sanitize($state_sel_id); ?>" class="input">
                 <option value="">All States</option>
               </select>
             </div>
