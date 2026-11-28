@@ -389,7 +389,7 @@ function is_email_verified($conn, $id, $type = 'driver') {
 function email_template($title, $content) {
     return '<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f5f5f5;padding:20px">
     <div style="max-width:560px;margin:0 auto;background:white;border-radius:12px;padding:28px;border:1px solid #e5e7eb">
-    <div style="font-weight:800;font-size:18px;color:#0B1220;margin-bottom:4px">SpringHire</div>
+    <div style="font-weight:800;font-size:18px;color:#0B1220;margin-bottom:4px"><img src="https://springhire.ng/images/logo-mark.png" width="36" height="36" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px;margin-right:10px"><span style="vertical-align:middle">SpringHire</span></div>
     <div style="font-size:11px;color:#0F3BFF;font-weight:700;letter-spacing:0.1em;margin-bottom:20px">POWERED BY SPRING DISPATCH</div>
     <h2 style="color:#0B1220;font-size:20px;margin:0 0 12px">'.$title.'</h2>
     <div style="color:#4B5563;font-size:14px;line-height:1.6">'.$content.'</div>
@@ -672,10 +672,56 @@ function employer_profile_completion($employer) {
 }
 
 // ─── Paystack helpers (cPanel-friendly, no Composer) ─────────────
+// Paystack currency (admin setting overrides config default)
+function paystack_currency() {
+    global $conn;
+    $v = '';
+    if (isset($conn) && $conn && function_exists('get_setting')) {
+        try { $v = strtoupper(trim((string)get_setting($conn, 'paystack_currency', ''))); } catch (Throwable $e) { $v = ''; }
+    }
+    if ($v === '' && defined('PAYSTACK_CURRENCY')) { $v = strtoupper(trim((string)PAYSTACK_CURRENCY)); }
+    return $v !== '' ? $v : 'NGN';
+}
+// Mode of a key: 'live', 'test' or '' (unknown)
+function paystack_key_mode($key) {
+    if (preg_match('/^(sk|pk)_(live|test)_/', (string)$key, $m)) return $m[2];
+    return '';
+}
+// Live API check of the currently effective secret key. Returns [bool ok, string message].
+function paystack_test_connection() {
+    $sk = paystack_secret_key();
+    if ($sk === '') return [false, 'No secret key is set.'];
+    if (!function_exists('curl_init')) return [false, 'cURL is not available on this server.'];
+    $ch = curl_init('https://api.paystack.co/bank?perPage=1');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $sk, 'Cache-Control: no-cache']]);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($body === false) return [false, 'Could not reach Paystack: ' . $err];
+    $j = json_decode($body, true);
+    if ($code === 200 && !empty($j['status'])) return [true, 'Connected to Paystack. The secret key is valid (' . strtoupper(paystack_key_mode($sk) ?: 'unknown') . ' mode).'];
+    $m = is_array($j) && !empty($j['message']) ? $j['message'] : ('HTTP ' . $code);
+    return [false, 'Paystack rejected the key: ' . $m];
+}
+
+// Paystack keys: admin-saved settings (Admin > Settings) override config.php defaults
+function paystack_setting_key($name, $const) {
+    global $conn;
+    $v = '';
+    if (isset($conn) && $conn && function_exists('get_setting')) {
+        try { $v = trim((string)get_setting($conn, $name, '')); } catch (Throwable $e) { $v = ''; }
+    }
+    if ($v === '' && defined($const)) { $v = trim((string)constant($const)); }
+    return $v;
+}
+function paystack_secret_key() { return paystack_setting_key('paystack_secret_key', 'PAYSTACK_SECRET_KEY'); }
+function paystack_public_key() { return paystack_setting_key('paystack_public_key', 'PAYSTACK_PUBLIC_KEY'); }
+
 function paystack_enabled() {
     // In dev/test mode, Paystack is never called even if keys are present.
     if (is_dev_payment_mode()) return false;
-    return defined('PAYSTACK_SECRET_KEY') && PAYSTACK_SECRET_KEY !== '' && defined('PAYSTACK_PUBLIC_KEY') && PAYSTACK_PUBLIC_KEY !== '';
+    return paystack_secret_key() !== '' && paystack_public_key() !== '';
 }
 
 // Development / Local payment simulation mode
@@ -696,7 +742,7 @@ function paystack_initialize($email, $amount_naira, $reference, $callback_url, $
     $payload = [
         'email' => $email,
         'amount' => $amount_kobo,
-        'currency' => defined('PAYSTACK_CURRENCY') ? PAYSTACK_CURRENCY : 'NGN',
+        'currency' => defined('PAYSTACK_CURRENCY') ? paystack_currency() : 'NGN',
         'reference' => $reference,
         'callback_url' => $callback_url,
         'metadata' => $metadata,
@@ -707,7 +753,7 @@ function paystack_initialize($email, $amount_naira, $reference, $callback_url, $
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => json_encode($payload),
         CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,
+            'Authorization: Bearer ' . paystack_secret_key(),
             'Content-Type: application/json',
             'Cache-Control: no-cache',
         ],
@@ -731,7 +777,7 @@ function paystack_verify($reference) {
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,
+            'Authorization: Bearer ' . paystack_secret_key(),
             'Cache-Control: no-cache',
         ],
         CURLOPT_TIMEOUT => 30,
@@ -1169,4 +1215,3 @@ function send_driver_review_notification($driver_email, $driver_name, $employer_
     ));
 }
 ?>
-

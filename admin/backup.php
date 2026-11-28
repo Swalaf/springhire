@@ -53,10 +53,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
+<head><meta charset="utf-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Backup - SpringHire Admin</title>
+<link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<meta name="theme-color" content="#0F3BFF">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="../css/style.css">
@@ -104,7 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <a href="reviews.php"><i class="fa-solid fa-star"></i> Reviews</a>
       <a href="unlocks.php"><i class="fa-solid fa-lock-open"></i> Unlocks</a>
       <a href="messages.php"><i class="fa-solid fa-envelope"></i> Messages</a>
-      <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>
+      <a href="traffic.php"><i class="fa-solid fa-chart-line"></i> Traffic</a>
+        <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>
       <a href="system-health.php"><i class="fa-solid fa-heart-pulse"></i> System Health</a>
       <a href="settings.php"><i class="fa-solid fa-sliders"></i> Settings</a>
       <a href="backup.php" class="active"><i class="fa-solid fa-database"></i> Backup</a>

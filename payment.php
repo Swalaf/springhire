@@ -205,6 +205,7 @@ if ($simulate && $amount > 0 && is_dev_payment_mode()) {
   <div class="container">
     <div class="form-wrap" style="max-width:520px">
       <?php if ($success && $verified_unlock): ?>
+        <script>if (window.fbq) { fbq('track', 'Purchase', {value: <?php echo (float)$amount; ?>, currency: 'NGN'}, {eventID: '<?php echo preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$ref); ?>'}); }</script>
         <div class="form-card text-center" style="padding:40px 28px" data-aos="fade-up">
           <div style="width:72px;height:72px;border-radius:50%;background:var(--success-light);color:var(--success);display:grid;place-items:center;margin:0 auto 18px;font-size:28px"><i class="fa-solid fa-check"></i></div>
           <h2 style="margin-bottom:10px">Payment Successful!</h2>

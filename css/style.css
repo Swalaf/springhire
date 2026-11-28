@@ -125,7 +125,7 @@ img {
     width: 40px;
     height: 40px;
     border-radius: 12px;
-    background: var(--dark);
+    background: var(--primary);
     color: var(--accent);
     display: grid;
     place-items: center;
@@ -1942,4 +1942,26 @@ tr:last-child td {
     color: var(--gray-500);
     text-align: center;
     margin-top: 4px
+}
+
+/* ===== Mobile responsiveness fixes (2026-11-05) ===== */
+
+/* 1. Stop AOS side slide-ins from pushing content past the screen edge on phones/tablets */
+@media (max-width: 980px) {
+  [data-aos$="-left"], [data-aos$="-right"] { transform: translate3d(0, 24px, 0) !important; }
+  [data-aos$="-left"].aos-animate, [data-aos$="-right"].aos-animate { transform: none !important; }
+}
+
+/* 2. Hero floating cards: sit under the profile card instead of hanging off the screen */
+@media (max-width: 640px) {
+  .hero-visual { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hero-visual .hero-card { order: -1; flex: 0 0 100%; }
+  .hero-visual .float-card { position: static !important; flex: 1 1 auto; }
+}
+
+/* 3. Larger tap targets in the footer */
+@media (max-width: 980px) {
+  .footer-links { gap: 0; }
+  .footer-links a { display: block; padding: 10px 0; }
+  .footer-social a { width: 40px; height: 40px; }
 }

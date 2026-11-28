@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // Verify Paystack signature if secret key is set
-$paystack_secret = defined('PAYSTACK_SECRET_KEY') ? PAYSTACK_SECRET_KEY : '';
+$paystack_secret = function_exists('paystack_secret_key') ? paystack_secret_key() : (defined('PAYSTACK_SECRET_KEY') ? PAYSTACK_SECRET_KEY : '');
 if ($paystack_secret) {
     $input = @file_get_contents('php://input');
     $signature = $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] ?? '';

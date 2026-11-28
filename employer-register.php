@@ -91,11 +91,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 audit_log($conn, 'employer_registration', $company . ' registered');
                 // STEP 4: Auto login + return to same driver they tried to unlock
                 if ($next_id) {
+                    $_SESSION['fb_event'] = 'CompleteRegistration';
                     header('Location: employer-unlock.php?driver_id='.$next_id);
                     exit;
                 }
                 if (!empty($_SESSION['unlock_intent_driver_id'])) {
                     $did = (int)$_SESSION['unlock_intent_driver_id'];
+                    $_SESSION['fb_event'] = 'CompleteRegistration';
                     header('Location: employer-unlock.php?driver_id='.$did);
                     exit;
                 }
@@ -114,6 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <section class="section">
   <div class="container">
     <?php if ($success): ?>
+      <script>if (window.fbq) { fbq('track', 'CompleteRegistration'); }</script>
       <div class="form-wrap" style="max-width:520px">
         <div class="form-card text-center" style="padding:40px 28px">
           <div style="width:72px;height:72px;border-radius:50%;background:var(--success-light);color:var(--success);display:grid;place-items:center;margin:0 auto 18px;font-size:28px"><i class="fa-solid fa-check"></i></div>
@@ -159,6 +162,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               <label>Password * (min 6)</label>
               <input type="password" name="password" class="input" required minlength="6">
             </div>
+            <details style="margin:6px 0 16px">
+              <summary style="cursor:pointer;font-weight:600;color:#1d4ed8;padding:6px 0">+ Add company details (optional)</summary>
+              <div style="padding-top:12px">
             <div data-location-group="employer">
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
                 <div class="form-group">
@@ -202,6 +208,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               <label>Company Website (optional)</label>
               <input type="url" name="company_website" class="input" placeholder="https://">
             </div>
+              </div>
+            </details>
             <?php if ($next_driver_id): ?>
               <input type="hidden" name="next_driver_id" value="<?php echo $next_driver_id; ?>">
               <div class="alert alert-info" style="font-size:12px">After registration you'll be returned to driver #<?php echo $next_driver_id; ?> to unlock contact.</div>

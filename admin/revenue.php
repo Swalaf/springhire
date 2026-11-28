@@ -325,10 +325,14 @@ if (isset($_GET['export'])) {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
+<head><meta charset="utf-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Revenue - SpringHire Admin</title>
+<link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<meta name="theme-color" content="#0F3BFF">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="../css/style.css">
@@ -378,7 +382,8 @@ if (isset($_GET['export'])) {
       <a href="incidents.php"><i class="fa-solid fa-triangle-exclamation"></i> Incidents</a>
       <a href="reviews.php"><i class="fa-solid fa-star"></i> Reviews</a>
       <a href="unlocks.php"><i class="fa-solid fa-lock-open"></i> Unlocks</a>
-      <a href="messages.php"><i class="fa-solid fa-envelope"></i> Messages</a>
+      <a href="traffic.php"><i class="fa-solid fa-chart-line"></i> Traffic</a>
+        <a href="messages.php"><i class="fa-solid fa-envelope"></i> Messages</a>
       <a href="../index.php" target="_blank"><i class="fa-solid fa-globe"></i> View Website</a>
       <a href="logout.php"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
     </nav>

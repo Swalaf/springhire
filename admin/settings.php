@@ -7,13 +7,14 @@ require_once '../includes/functions.php';
 $message = '';
 $settings = get_all_settings($conn);
 
+$pay_err = ''; $pay_note = '';
+$pay_err = ''; $pay_note = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
     $fields = [
         'company_name','support_email','support_phone',
         'launch_offer_price','monthly_subscription_price',
         'primary_color','secondary_color',
-        'paystack_public_key','paystack_secret_key',
         'smtp_host','smtp_port','smtp_user','smtp_pass',
         'facebook_url','twitter_url','instagram_url','linkedin_url',
         'maintenance_mode',
@@ -23,6 +24,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_setting($conn, $f, (string)$_POST[$f]);
         }
     }
+    $pay_err = ''; $pay_note = '';
+    $np = trim((string)($_POST['paystack_public_key'] ?? ''));
+    $ns = trim((string)($_POST['paystack_secret_key'] ?? ''));
+    if (!empty($_POST['paystack_clear'])) {
+        set_setting($conn, 'paystack_public_key', '');
+        set_setting($conn, 'paystack_secret_key', '');
+        $pay_note = 'Admin-saved Paystack keys removed. The site now uses the keys in the config file.';
+    } else {
+        if ($np !== '') {
+            if (preg_match('/^pk_(test|live)_[A-Za-z0-9]+$/', $np)) set_setting($conn, 'paystack_public_key', $np);
+            else $pay_err = 'Public key must start with pk_test_ or pk_live_.';
+        }
+        if ($ns !== '') {
+            if (preg_match('/^sk_(test|live)_[A-Za-z0-9]+$/', $ns)) set_setting($conn, 'paystack_secret_key', $ns);
+            else $pay_err .= ($pay_err ? ' ' : '') . 'Secret key must start with sk_test_ or sk_live_.';
+        }
+    }
+    $cur = strtoupper(trim((string)($_POST['paystack_currency'] ?? '')));
+    if (in_array($cur, ['NGN','GHS','ZAR','KES','USD'], true)) set_setting($conn, 'paystack_currency', $cur);
+    $pk_mode = paystack_key_mode(paystack_public_key()); $sk_mode = paystack_key_mode(paystack_secret_key());
+    if ($pk_mode && $sk_mode && $pk_mode !== $sk_mode) $pay_err .= ($pay_err ? ' ' : '') . 'Warning: your public key is ' . strtoupper($pk_mode) . ' but your secret key is ' . strtoupper($sk_mode) . '. They must be the same mode.';
+    if (!empty($_POST['paystack_test'])) {
+        list($t_ok, $t_msg) = paystack_test_connection();
+        if ($t_ok) $pay_note = trim($pay_note . ' ' . $t_msg); else $pay_err .= ($pay_err ? ' ' : '') . $t_msg;
+    }
     $message = 'Settings saved successfully.';
     $settings = get_all_settings($conn);
     audit_log($conn, 'settings_update', 'Admin updated system settings');
@@ -30,10 +56,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
+<head><meta charset="utf-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Settings - SpringHire Admin</title>
+<link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<meta name="theme-color" content="#0F3BFF">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="../css/style.css">
@@ -80,7 +110,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <a href="reviews.php"><i class="fa-solid fa-star"></i> Reviews</a>
       <a href="unlocks.php"><i class="fa-solid fa-lock-open"></i> Unlocks</a>
       <a href="messages.php"><i class="fa-solid fa-envelope"></i> Messages</a>
-      <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>
+      <a href="traffic.php"><i class="fa-solid fa-chart-line"></i> Traffic</a>
+        <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>
       <a href="system-health.php"><i class="fa-solid fa-heart-pulse"></i> System Health</a>
       <a href="settings.php" class="active"><i class="fa-solid fa-sliders"></i> Settings</a>
       <a href="backup.php"><i class="fa-solid fa-database"></i> Backup</a>
@@ -125,37 +156,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
       </div>
 
-      <div class="form-card" style="padding:18px;margin-bottom:18px">
-        <h3 style="font-size:15px;margin:0 0 14px"><i class="fa-solid fa-credit-card"></i> Paystack</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-          <div class="form-group"><label>Public Key</label><input type="text" name="paystack_public_key" class="input" value="<?php echo htmlspecialchars($settings['paystack_public_key'] ?? PAYSTACK_PUBLIC_KEY); ?>"></div>
-          <div class="form-group"><label>Secret Key</label><input type="text" name="paystack_secret_key" class="input" value="<?php echo htmlspecialchars($settings['paystack_secret_key'] ?? PAYSTACK_SECRET_KEY); ?>"></div>
-        </div>
-      </div>
-
-      <div class="form-card" style="padding:18px;margin-bottom:18px">
-        <h3 style="font-size:15px;margin:0 0 14px"><i class="fa-solid fa-envelope"></i> SMTP (Optional)</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-          <div class="form-group"><label>SMTP Host</label><input type="text" name="smtp_host" class="input" value="<?php echo htmlspecialchars($settings['smtp_host'] ?? ''); ?>"></div>
-          <div class="form-group"><label>SMTP Port</label><input type="number" name="smtp_port" class="input" value="<?php echo htmlspecialchars($settings['smtp_port'] ?? '587'); ?>"></div>
-          <div class="form-group"><label>SMTP User</label><input type="text" name="smtp_user" class="input" value="<?php echo htmlspecialchars($settings['smtp_user'] ?? ''); ?>"></div>
-          <div class="form-group"><label>SMTP Pass</label><input type="text" name="smtp_pass" class="input" value="<?php echo htmlspecialchars($settings['smtp_pass'] ?? ''); ?>"></div>
-        </div>
-      </div>
-
-      <div class="form-card" style="padding:18px;margin-bottom:18px">
-        <h3 style="font-size:15px;margin:0 0 14px"><i class="fa-solid fa-share-nodes"></i> Social Media</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-          <div class="form-group"><label>Facebook URL</label><input type="url" name="facebook_url" class="input" value="<?php echo htmlspecialchars($settings['facebook_url'] ?? ''); ?>"></div>
-          <div class="form-group"><label>Twitter URL</label><input type="url" name="twitter_url" class="input" value="<?php echo htmlspecialchars($settings['twitter_url'] ?? ''); ?>"></div>
-          <div class="form-group"><label>Instagram URL</label><input type="url" name="instagram_url" class="input" value="<?php echo htmlspecialchars($settings['instagram_url'] ?? ''); ?>"></div>
-          <div class="form-group"><label>LinkedIn URL</label><input type="url" name="linkedin_url" class="input" value="<?php echo htmlspecialchars($settings['linkedin_url'] ?? ''); ?>"></div>
-        </div>
-      </div>
-
-      <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Settings</button>
-    </form>
-  </main>
+<div class="form-card" style="padding:18px;margin-bottom:18px">
+<h3 style="font-size:15px;margin:0 0 14px"><i class="fa-solid fa-credit-card"></i> Paystack Payments</h3>
+<?php
+$ps_pk = paystack_public_key(); $ps_sk = paystack_secret_key();
+$ps_db_pk = trim((string)get_setting($conn, 'paystack_public_key', '')); $ps_db_sk = trim((string)get_setting($conn, 'paystack_secret_key', ''));
+$ps_mode = paystack_key_mode($ps_sk) ?: paystack_key_mode($ps_pk);
+$ps_src = ($ps_db_sk !== '' || $ps_db_pk !== '') ? 'Admin settings (this page)' : 'Config file (includes/config.php)';
+$ps_mask = function ($k) { return $k === '' ? 'not set' : substr($k, 0, 8) . '••••••••' . substr($k, -4); };
+$ps_cur = paystack_currency();
+$ps_base = rtrim(defined('BASE_URL') ? BASE_URL : ('https://' . $_SERVER['HTTP_HOST']), '/');
+?>
+<?php if ($pay_err): ?><div class="alert alert-danger" style="margin-bottom:14px"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo htmlspecialchars($pay_err); ?></div><?php endif; ?>
+<?php if ($pay_note): ?><div class="alert alert-success" style="margin-bottom:14px"><i class="fa-solid fa-check"></i> <?php echo htmlspecialchars($pay_note); ?></div><?php endif; ?>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;font-size:13px">
+  <span style="padding:4px 10px;border-radius:999px;font-weight:700;color:#fff;background:<?php echo $ps_mode === 'live' ? '#16a34a' : ($ps_mode === 'test' ? '#f59e0b' : '#6b7280'); ?>"><?php echo $ps_mode ? strtoupper($ps_mode) . ' MODE' : 'NOT CONFIGURED'; ?></span>
+  <span style="color:var(--gray-500)">Keys in use come from: <strong><?php echo htmlspecialchars($ps_src); ?></strong></span>
+  <span style="color:var(--gray-500)">Gateway: <strong><?php echo ($ps_pk !== '' && $ps_sk !== '') ? 'enabled' : 'disabled (keys missing)'; ?></strong></span>
+</div>
+<?php if ($ps_mode === 'test'): ?><div class="alert" style="margin-bottom:14px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><i class="fa-solid fa-flask"></i> Test mode: no real money is charged. Paste your live keys (pk_live_ / sk_live_) to accept real payments.</div><?php endif; ?>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+<div class="form-group"><label>Public Key</label><input type="text" name="paystack_public_key" class="input" value="" placeholder="Leave blank to keep: <?php echo htmlspecialchars($ps_mask($ps_pk)); ?>" autocomplete="off"></div>
+<div class="form-group"><label>Secret Key</label><input type="password" name="paystack_secret_key" class="input" value="" placeholder="Leave blank to keep: <?php echo htmlspecialchars($ps_mask($ps_sk)); ?>" autocomplete="new-password"></div>
+<div class="form-group"><label>Currency</label><select name="paystack_currency" class="input"><?php foreach (['NGN' => 'NGN - Nigerian Naira', 'GHS' => 'GHS - Ghanaian Cedi', 'ZAR' => 'ZAR - South African Rand', 'KES' => 'KES - Kenyan Shilling', 'USD' => 'USD - US Dollar'] as $c => $lbl): ?><option value="<?php echo $c; ?>"<?php echo $ps_cur === $c ? ' selected' : ''; ?>><?php echo $lbl; ?></option><?php endforeach; ?></select></div>
+<div class="form-group"><label>&nbsp;</label><label style="font-weight:400;font-size:13px;display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="paystack_clear" value="1"> Remove admin-saved keys (use config file keys)</label></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
+<div class="form-group"><label>Callback URL (paste in Paystack &rarr; Settings &rarr; API Keys &amp; Webhooks)</label><div style="display:flex;gap:6px"><input type="text" id="ps_cb" class="input" readonly value="<?php echo htmlspecialchars($ps_base . '/paystack-callback.php'); ?>"><button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('ps_cb').value);this.textContent='Copied'">Copy</button></div></div>
+<div class="form-group"><label>Webhook URL</label><div style="display:flex;gap:6px"><input type="text" id="ps_wh" class="input" readonly value="<?php echo htmlspecialchars($ps_base . '/paystack-webhook.php'); ?>"><button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('ps_wh').value);this.textContent='Copied'">Copy</button></div></div>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="submit" name="paystack_test" value="1" class="btn btn-secondary"><i class="fa-solid fa-plug"></i> Save &amp; test Paystack connection</button></div>
+<p style="font-size:12px;color:var(--gray-500);margin:10px 0 0">Keys are saved when you press Save. Stored keys are never shown in full; leave a key field blank to keep the current one. Get your keys at dashboard.paystack.com &rarr; Settings &rarr; API Keys &amp; Webhooks.</p>
 </div>
 <div class="admin-sidebar-overlay" id="adminSidebarOverlay"></div>
 <script>

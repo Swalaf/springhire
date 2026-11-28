@@ -30,6 +30,25 @@ Disallow: /production_cleanup.sql
 Disallow: /PRODUCTION_QA_REPORT.md
 Disallow: /README.md
 Disallow: /List-of-Local-Government-In-Nigeria-pdf.txt
-
 # Sitemap location
-Sitemap: https://springdispatch.com/sitemap.xml
+# Clean URL variants of the pages above
+Disallow: /driver-dashboard
+Disallow: /employer-dashboard
+Disallow: /driver-login
+Disallow: /driver-logout
+Disallow: /driver-forgot
+Disallow: /driver-reset
+Disallow: /driver-verification
+Disallow: /driver-subscription
+Disallow: /driver-payments
+Disallow: /driver-profile
+Disallow: /driver-edit-profile
+Disallow: /employer-forgot
+Disallow: /employer-reset
+Disallow: /payment
+Disallow: /paystack-callback
+Disallow: /paystack-webhook
+Disallow: /verify-email
+Disallow: /save-driver
+
+Sitemap: https://springhire.ng/sitemap.xml
