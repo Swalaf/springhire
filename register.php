@@ -18,6 +18,14 @@ if (!isset($_SESSION['reg_draft'])) {
     $_SESSION['reg_draft'] = [];
 }
 
+// Started with "Continue with Google": prefill name and email
+require_once __DIR__ . '/includes/google-auth.php';
+$google_signup = google_signup_pending('driver');
+if ($google_signup && empty($_SESSION['reg_draft']['email'])) {
+    $_SESSION['reg_draft']['email'] = $google_signup['email'];
+    if (empty($_SESSION['reg_draft']['full_name'])) $_SESSION['reg_draft']['full_name'] = $google_signup['name'];
+}
+
 // Restore draft data for form repopulation
 $draft = $_SESSION['reg_draft'];
 
@@ -138,7 +146,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         // Auto-verify email (verification disabled for now)
                         @mysqli_query($conn, "UPDATE drivers SET email_verified=1 WHERE id=" . (int)$driver_id);
-                        
+                        google_link_new_account($conn, 'driver', (int)$driver_id, $email);
+
                         // Auto-login the driver
                         $_SESSION['driver_id'] = $driver_id;
                         $_SESSION['driver_name'] = $full_name;
@@ -404,6 +413,15 @@ require_once 'includes/header.php';
         
         <!-- Step 1 -->
         <div class="step <?php echo $current_step === 1 ? 'active' : ''; ?>">
+          <?php if ($google_signup): ?>
+            <div class="alert alert-info" style="margin-bottom:16px;font-size:13px">
+              <i class="fa-brands fa-google"></i> Signed in with Google as <strong><?php echo sanitize($google_signup['email']); ?></strong>.
+              Finish the steps below to create your driver account. Next time you can log in with Google.
+            </div>
+          <?php elseif ($current_step === 1): ?>
+            <?php echo google_button('driver', 'Sign up with Google'); ?>
+            <?php echo google_divider(); ?>
+          <?php endif; ?>
           <h3 style="margin-bottom:16px">Personal Information</h3>
           <?php if (isset($step_errors[1]) && !empty($step_errors[1])): ?>
             <div class="alert alert-error" style="margin-bottom:16px">

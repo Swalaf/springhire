@@ -2,9 +2,12 @@
 $page_title = 'Employer Registration';
 $page_desc = 'Register your company free. Browse verified drivers, save favorites, compare, and unlock contacts.';
 require_once 'includes/header.php';
+require_once __DIR__ . '/includes/google-auth.php';
 
 $error = '';
 $success = false;
+// Started with "Continue with Google": prefill contact name and email
+$google_signup = google_signup_pending('employer');
 
 // Capture unlock intent: visitor tried to unlock driver X
 $next_driver_id = (int)($_GET['next'] ?? $_POST['next_driver_id'] ?? $_SESSION['unlock_intent_driver_id'] ?? 0);
@@ -84,7 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Auto-verify email (verification disabled for now)
                 @mysqli_query($conn, "UPDATE employers SET email_verified=1 WHERE id=" . (int)$eid);
-                
+                google_link_new_account($conn, 'employer', (int)$eid, $email);
+
                 send_employer_register_email($email, $company);
                 // In-app notification (admin) + audit
                 send_notification($conn, 0, 'admin', 'new_employer', 'New Employer: ' . $company, $company . ' registered', 'admin/employers.php?view=' . (int)$eid);
@@ -139,6 +143,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <?php if ($error): ?><div class="alert alert-error"><?php echo sanitize($error); ?></div><?php endif; ?>
 
+          <?php if ($google_signup): ?>
+            <div class="alert alert-info" style="font-size:13px">
+              <i class="fa-brands fa-google"></i> Signed in with Google as <strong><?php echo sanitize($google_signup['email']); ?></strong>.
+              Add your company details below to finish. Next time you can log in with Google.
+            </div>
+          <?php else: ?>
+            <?php echo google_button('employer', 'Sign up with Google', $next_driver_id); ?>
+            <?php echo google_divider(); ?>
+          <?php endif; ?>
+
           <form method="POST" enctype="multipart/form-data">
             <div class="form-group">
               <label>Company Name *</label>
@@ -146,12 +160,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div class="form-group">
               <label>Contact Person *</label>
-              <input type="text" name="contact_person" class="input" required placeholder="Full name">
+              <input type="text" name="contact_person" class="input" required placeholder="Full name" value="<?php echo sanitize($_POST['contact_person'] ?? ($google_signup['name'] ?? '')); ?>">
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div class="form-group">
                 <label>Email *</label>
-                <input type="email" name="email" class="input" required>
+                <input type="email" name="email" class="input" required value="<?php echo sanitize($_POST['email'] ?? ($google_signup['email'] ?? '')); ?>">
               </div>
               <div class="form-group">
                 <label>Phone *</label>
