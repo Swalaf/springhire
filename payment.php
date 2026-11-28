@@ -17,7 +17,10 @@ $title = ($type === 'verified_plus') ? 'Become Verified+' : 'Unlock Driver Conta
 // STEP 1 & 2: Auth gate — if not logged in as employer and unlocking driver, redirect to employer login
 if ($type === 'unlock' && $driver_id > 0 && !employer_logged_in()) {
     $_SESSION['unlock_intent_driver_id'] = $driver_id;
-    header('Location: login.php?next='.$driver_id);
+    require_once __DIR__ . '/includes/onboarding.php';
+    ob_track($conn, 'emp_unlock_click', 0);
+    // New visitors are sent to the free sign-up (it links to login for existing employers).
+    header('Location: employer-register.php?next='.$driver_id);
     exit;
 }
 

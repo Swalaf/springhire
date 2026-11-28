@@ -511,6 +511,13 @@ $obFunnel = array(
   'Finished (assessment)' => $ob['completed:0'] ?? 0,
 );
 $obTop = max(1, reset($obFunnel));
+$empFunnel = array(
+  'Clicked Unlock without an account' => $ob['emp_unlock_click:0'] ?? 0,
+  'Opened employer sign-up' => $ob['emp_signup_view:0'] ?? 0,
+  'Created employer account' => $ob['emp_created:0'] ?? 0,
+  'Contacts unlocked' => (int)tx_val($conn, "SELECT COUNT(*) FROM contact_unlocks WHERE payment_status IN ('paid','unlocked') AND DATE(created_at) BETWEEN ? AND ?", 'ss', array($from, $to)),
+);
+$empTop = max(1, max($empFunnel));
 $obUnfinished = tx_rows($conn, "SELECT id, full_name, phone, onboarding_step, created_at FROM drivers WHERE onboarding_step > 0 ORDER BY created_at DESC LIMIT 15", '', array());
 ?>
 <div class="tx-sec">Driver sign-up funnel</div>
@@ -524,6 +531,15 @@ $obUnfinished = tx_rows($conn, "SELECT id, full_name, phone, onboarding_step, cr
       </div>
     <?php endforeach; ?>
     <p style="font-size:12px;opacity:.7;margin-top:10px">Counted from 28 Nov 2026, when step tracking started. Each person counts once per step.</p>
+  </div>
+  <div class="tx-card">
+    <h2>Employers</h2>
+    <?php foreach ($empFunnel as $label => $n): $w = round($n / $empTop * 100); ?>
+      <div style="margin:8px 0">
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span><?= htmlspecialchars($label) ?></span><strong><?= tx_n($n) ?></strong></div>
+        <div style="height:8px;background:rgba(127,127,127,.15);border-radius:4px;overflow:hidden"><div style="height:100%;width:<?= $w ?>%;background:#0e9f6e"></div></div>
+      </div>
+    <?php endforeach; ?>
   </div>
   <div class="tx-card">
     <h2>Unfinished sign-ups to follow up</h2>

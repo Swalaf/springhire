@@ -258,7 +258,7 @@ if ($conn) {
                     <i class="fa-<?php echo $is_saved ? 'solid' : 'regular'; ?> fa-bookmark"></i> <?php echo $is_saved ? 'Saved' : 'Save'; ?>
                   </a>
                 <?php else: ?>
-                  <a href="login.php" class="btn btn-white btn-sm" style="padding:7px 10px;font-size:11px"><i class="fa-regular fa-bookmark"></i> Save</a>
+                  <a href="employer-register.php?save=<?php echo (int)$d['id']; ?>" class="btn btn-white btn-sm" style="padding:7px 10px;font-size:11px"><i class="fa-regular fa-bookmark"></i> Save</a>
                 <?php endif; ?>
               </div>
             </div>
