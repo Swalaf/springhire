@@ -29,7 +29,7 @@ header('X-XSS-Protection: 1; mode=block');
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8">
+<head><meta charset="utf-8"><?php if (!empty($landing)): ?><base href="/"><?php endif; ?>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-FP10EWFG8K"></script>
 <script>
