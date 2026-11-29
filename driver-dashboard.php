@@ -67,7 +67,9 @@ $sub_color = $subscription['verified_plus'] ? 'success' : 'soft';
 <section class="section" style="padding-top:32px">
   <div class="container">
     <?php if (!empty($_SESSION['onboarding_done'])): unset($_SESSION['onboarding_done']); ?>
-      <div class="alert alert-success" style="margin-bottom:18px"><i class="fa-solid fa-circle-check"></i> <strong>Registration complete!</strong> Our team will review your documents within 24–48 hours. Once approved, employers can find you.</div>
+      <div class="alert alert-success" style="margin-bottom:18px"><i class="fa-solid fa-circle-check"></i> <strong>Registration complete!</strong> Our team will review your documents within 24–48 hours. Once approved, employers can find you.
+        <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('SpringHire — Registration Received', $driver['email'] ?? '', 'compact'); ?>
+      </div>
     <?php endif; ?>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px">
       <div>

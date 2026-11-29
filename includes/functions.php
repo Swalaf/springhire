@@ -354,15 +354,29 @@ function generate_token($length = 32) {
 
 // Improved email via PHP mail() with spam-reduction headers
 function send_email($to, $subject, $body) {
-    $headers = "From: " . SITE_NAME . " <" . SITE_EMAIL . ">\r\n";
-    $headers .= "Reply-To: " . SITE_EMAIL . "\r\n";
+    // Built to look like a normal, well-formed email so inbox providers trust it:
+    // encoded subject/name, a plain-text copy next to the HTML, our own Message-ID,
+    // a real Reply-To mailbox, and no "X-Mailer: PHP" / priority headers that spam filters dislike.
+    $domain = substr(strrchr(SITE_EMAIL, '@'), 1) ?: 'springhire.ng';
+    $reply = defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : SITE_EMAIL;
+    $boundary = 'sh-' . bin2hex(random_bytes(12));
+    $text = trim(html_entity_decode(strip_tags(preg_replace(
+        ['~<(br|/p|/div|/h[1-6]|/li|hr)[^>]*>~i', '~<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>~is', '~[ \t]+~'],
+        ["\n", '$2 ($1)', ' '], $body)), ENT_QUOTES, 'UTF-8'));
+    $text = preg_replace("~\n\s*\n\s*\n+~", "\n\n", $text);
+
+    $headers  = 'From: ' . mb_encode_mimeheader(SITE_NAME, 'UTF-8') . ' <' . SITE_EMAIL . ">\r\n";
+    $headers .= 'Reply-To: ' . $reply . "\r\n";
+    $headers .= 'Date: ' . date('r') . "\r\n";
+    $headers .= 'Message-ID: <' . bin2hex(random_bytes(10)) . '.' . time() . '@' . $domain . ">\r\n";
     $headers .= "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "X-Mailer: PHP/" . phpversion() . "\r\n";
-    $headers .= "X-Priority: 3\r\n";
-    $headers .= "X-MSMail-Priority: Normal\r\n";
-    $headers .= "List-Unsubscribe: <" . BASE_URL . "/unsubscribe.php>\r\n";
-    return @mail($to, $subject, $body, $headers);
+    $headers .= 'Content-Type: multipart/alternative; boundary="' . $boundary . "\"\r\n";
+
+    $msg  = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text));
+    $msg .= "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body));
+    $msg .= "--$boundary--\r\n";
+
+    return @mail($to, mb_encode_mimeheader($subject, 'UTF-8', 'B'), $msg, $headers);
 }
 
 // Email verification helpers (disabled — all accounts are auto-verified)
@@ -394,7 +408,8 @@ function email_template($title, $content) {
     <h2 style="color:#0B1220;font-size:20px;margin:0 0 12px">'.$title.'</h2>
     <div style="color:#4B5563;font-size:14px;line-height:1.6">'.$content.'</div>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0">
-    <p style="font-size:12px;color:#9CA3AF">© '.date('Y').' SpringHire. Nigeria\'s Trusted Driver Verification & Hiring Platform.</p>
+    <p style="font-size:12px;color:#9CA3AF;margin:0 0 6px">You are receiving this because you have an account or contacted SpringHire at springhire.ng. Add '.SITE_EMAIL.' to your contacts so our emails reach your inbox.</p>
+    <p style="font-size:12px;color:#9CA3AF;margin:0">© '.date('Y').' SpringHire. Nigeria\'s Trusted Driver Verification & Hiring Platform. Questions? Reply to this email or write to '.(defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : SITE_EMAIL).'.</p>
     </div></body></html>';
 }
 

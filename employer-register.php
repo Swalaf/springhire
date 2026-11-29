@@ -155,6 +155,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <div style="width:72px;height:72px;border-radius:50%;background:var(--success-light);color:var(--success);display:grid;place-items:center;margin:0 auto 18px;font-size:28px"><i class="fa-solid fa-check"></i></div>
           <h2 style="margin-bottom:10px">Welcome to SpringHire!</h2>
           <p style="color:var(--gray-600);margin-bottom:20px">Your employer account is ready. You have <strong>1 free contact unlock</strong> included.</p>
+          <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('Welcome to SpringHire', $email ?? '', 'compact'); ?>
+          <div style="height:16px"></div>
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
             <a href="employer-dashboard.php" class="btn btn-primary">Go to Dashboard</a>
             <a href="find-drivers.php" class="btn btn-dark">Browse Drivers</a>

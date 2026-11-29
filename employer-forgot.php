@@ -42,7 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="form-card" style="padding:28px">
         <h2 style="margin-bottom:10px">Forgot Password</h2>
         <p style="font-size:13px;color:var(--gray-600);margin-bottom:16px">Enter your employer email to receive a reset link.</p>
-        <?php if ($msg): ?><div class="alert alert-success"><?php echo sanitize($msg); ?></div><?php endif; ?>
+        <?php if ($msg): ?><div class="alert alert-success"><?php echo sanitize($msg); ?> The link works for 1 hour.</div>
+          <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('Password Reset — SpringHire'); ?>
+        <?php endif; ?>
         <?php if ($error): ?><div class="alert alert-error"><?php echo sanitize($error); ?></div><?php endif; ?>
         <form method="POST">
           <div class="form-group">
