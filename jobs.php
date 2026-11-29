@@ -66,7 +66,7 @@ $qs = function (array $over) use ($f, $page) {
     return '/jobs?' . http_build_query($p);
 };
 ?>
-<section class="section" style="padding-top:32px">
+<section class="section" style="padding-top:32px" data-push-prompt="jobs" data-push-types="<?php echo sanitize($f['type']); ?>" data-push-states="<?php echo sanitize($f['state']); ?>">
   <div class="container">
     <div class="section-head" style="margin-bottom:22px">
       <span class="kicker"><i class="fa-solid fa-briefcase"></i> <?php echo number_format($total); ?> open job<?php echo $total === 1 ? '' : 's'; ?></span>

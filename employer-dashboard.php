@@ -124,7 +124,7 @@ dash_open('employer', 'home', $company, $logo, $verified ? 'Verified employer' :
 
 <?php if ($jobs_ready): ?>
 <!-- Jobs & applicants -->
-<div class="dcard">
+<div class="dcard" <?php echo $my_jobs ? 'data-push-prompt="employer"' : ''; ?>>
   <div class="dcard-head"><h2><i class="fa-solid fa-briefcase" style="color:var(--primary)"></i> Your jobs & applicants</h2><a href="employer-post-job.php">+ Post a job</a></div>
   <?php if (!$my_jobs): ?>
     <div class="dempty"><i class="fa-solid fa-bullhorn"></i>Post a job for free and drivers who match get an alert on their phone. <br><a href="employer-post-job.php" class="btn btn-primary btn-sm" style="margin-top:10px">Post your first job</a></div>

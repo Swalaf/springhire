@@ -146,8 +146,9 @@ dash_open('driver', 'home', $driver['full_name'] ?? $ds['name'], $photo, $driver
 
 <?php if ($jobs_ready): ?>
 <!-- Jobs for you -->
-<div class="dcard">
+<div class="dcard" data-push-prompt="jobs">
   <div class="dcard-head"><h2><i class="fa-solid fa-briefcase" style="color:var(--primary)"></i> Jobs for you</h2><a href="jobs.php">See all jobs</a></div>
+  <button type="button" class="btn btn-white btn-sm" data-push-enable style="margin:-4px 0 12px"><i class="fa-solid fa-bell"></i> Alert me about new <?php echo sanitize(strtolower($driver['driver_type'] ?: 'driver')); ?> jobs<?php echo $driver['state'] ? ' in ' . sanitize($driver['state']) : ''; ?></button>
   <?php if (!$job_matches): ?>
     <div class="dempty"><i class="fa-solid fa-briefcase"></i>No matching jobs right now. Turn on job alerts and we'll tell you the moment one is posted.</div>
   <?php else: ?>

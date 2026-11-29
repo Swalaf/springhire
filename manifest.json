@@ -1,0 +1,14 @@
+{
+  "name": "SpringHire – Driver Jobs & Verified Drivers",
+  "short_name": "SpringHire",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F3BFF",
+  "description": "Find driver and rider jobs in Nigeria, or hire verified drivers.",
+  "icons": [
+    { "src": "/images/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/images/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
