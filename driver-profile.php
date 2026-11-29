@@ -7,15 +7,18 @@ $driver = null;
 $reviews = [];
 
 if ($conn && $id > 0) {
-    $stmt = mysqli_prepare($conn, "SELECT * FROM drivers WHERE id=? AND status='approved' LIMIT 1");
+    // Listed drivers are public; a driver can also preview their own profile before it is listed.
+    $own_preview = driver_logged_in() && (int)$_SESSION['driver_id'] === $id;
+    $stmt = mysqli_prepare($conn, "SELECT * FROM drivers WHERE id=? AND (status='approved' OR ?=1) LIMIT 1");
     if ($stmt) {
-        mysqli_stmt_bind_param($stmt, "i", $id);
+        $own_flag = $own_preview ? 1 : 0;
+        mysqli_stmt_bind_param($stmt, "ii", $id, $own_flag);
         mysqli_stmt_execute($stmt);
         $res = mysqli_stmt_get_result($stmt);
         $driver = mysqli_fetch_assoc($res);
         mysqli_stmt_close($stmt);
         if ($driver) {
-            $stmt2 = mysqli_prepare($conn, "UPDATE drivers SET profile_views = profile_views + 1 WHERE id=?");
+            $stmt2 = $own_preview ? null : mysqli_prepare($conn, "UPDATE drivers SET profile_views = profile_views + 1 WHERE id=?");
             if ($stmt2) {
                 mysqli_stmt_bind_param($stmt2, "i", $id);
                 mysqli_stmt_execute($stmt2);
@@ -45,6 +48,13 @@ $completion = profile_completion($driver);
 
 <section class="section" style="padding-top:32px">
   <div class="container">
+    <?php if (!empty($own_preview) && ($driver['status'] ?? '') !== 'approved'): $gaps = driver_listing_gaps($driver); ?>
+      <div class="alert alert-info" style="margin-bottom:18px">
+        <i class="fa-solid fa-eye"></i> <strong>Preview: employers can't see your profile yet.</strong>
+        <?php if ($gaps): ?>To be listed: <?php echo sanitize(implode(' · ', $gaps)); ?>. <a href="driver-dashboard.php" style="font-weight:600">Finish now</a>
+        <?php else: ?>Your profile is complete and is being listed.<?php endif; ?>
+      </div>
+    <?php endif; ?>
     <a href="find-drivers.php" style="font-size:13px;color:var(--gray-500);display:inline-flex;align-items:center;gap:6px;margin-bottom:16px"><i class="fa-solid fa-arrow-left"></i> Back to search</a>
 
     <?php if (isset($_GET['unlock'])): ?>

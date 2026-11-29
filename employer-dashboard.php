@@ -65,267 +65,146 @@ $unlocks_this_month = $employer_stats['unlocks_this_month'];
 
 $completion = employer_profile_completion($employer ?? []);
 $verified = !empty($employer['verified_employer']);
+require_once __DIR__ . '/includes/dash-nav.php';
+$sub_info = employer_subscription_info($conn, $eid);
+$company = $employer['company_name'] ?? ($_SESSION['employer_company'] ?? 'Your company');
+$contact_first = get_first_name($employer['contact_person'] ?? ($_SESSION['employer_name'] ?? ''));
+$unlocked_count = count($unlocks);
+$jobs_ready = file_exists(__DIR__ . '/jobs.php') && function_exists('employer_jobs');
+$my_jobs = $jobs_ready ? employer_jobs($conn, (int)$eid, 5) : [];
+$pending_id = (int)($_SESSION['unlock_intent_driver_id'] ?? 0);
+$pending_driver = null;
+if ($pending_id && $conn) {
+    $r = @mysqli_query($conn, "SELECT id, full_name, driver_type, state, overall_score, passport_photo FROM drivers WHERE id=$pending_id AND status='approved' LIMIT 1");
+    if ($r) $pending_driver = mysqli_fetch_assoc($r);
+}
+$logo = (string)($employer['company_logo'] ?? '');
+
+dash_open('employer', 'home', $company, $logo, $verified ? 'Verified employer' : 'Employer');
 ?>
 
-<section class="section" style="padding-top:32px">
-  <div class="container">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px">
-      <div>
-        <h1 style="font-size:28px;margin:0">Dashboard</h1>
-        <p style="color:var(--gray-600);font-size:14px;margin:4px 0 0">Welcome back, <?php echo sanitize($_SESSION['employer_name'] ?? ''); ?></p>
-      </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a href="find-drivers.php" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Browse Drivers</a>
-        <a href="employer-profile.php" class="btn btn-dark"><i class="fa-solid fa-building"></i> Company Profile</a>
-      </div>
-    </div>
+<!-- Hero -->
+<div class="dash-hero">
+  <?php echo dash_avatar($company, $logo, 'lg'); ?>
+  <div class="grow">
+    <h1>Welcome back<?php echo $contact_first ? ', ' . sanitize($contact_first) : ''; ?> 👋</h1>
+    <p><?php echo sanitize($company); ?> · <?php echo sanitize(employer_plan_label($plan)); ?> plan</p>
+    <?php if ($verified): ?><span class="pill live"><span class="dot"></span>Verified employer</span><?php endif; ?>
+    <?php if ($sub_info['active'] && $sub_info['type'] === 'UNLIMITED_MONTHLY'): ?><span class="pill live"><span class="dot"></span>Unlimited · <?php echo (int)$sub_info['days_remaining']; ?> days left</span><?php endif; ?>
+  </div>
+  <div class="actions" style="width:100%">
+    <a href="find-drivers.php" class="btn btn-yellow btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Find drivers</a>
+    <?php if ($jobs_ready): ?><a href="employer-post-job.php" class="btn btn-white btn-sm"><i class="fa-solid fa-plus"></i> Post a job (free)</a><?php endif; ?>
+    <a href="employer-profile.php" class="btn btn-white btn-sm"><i class="fa-solid fa-building"></i> Company profile</a>
+  </div>
+</div>
 
-    <?php if ($verified): ?>
-    <div class="alert alert-success" style="margin-bottom:20px">
-      <i class="fa-solid fa-badge-check"></i> <strong>Verified Employer</strong> — Your company is verified and trusted.
-    </div>
-    <?php endif; ?>
+<?php if ($sub_info['type'] === 'UNLIMITED_MONTHLY' && !$sub_info['active']): ?>
+  <div class="alert alert-warning"><i class="fa-solid fa-circle-exclamation"></i> <strong>Your Unlimited Monthly plan has expired.</strong> <a href="employer-payment.php" class="btn btn-primary btn-sm" style="margin-left:8px">Renew</a></div>
+<?php endif; ?>
 
-    <?php
-      // Subscription status banner
-      $sub_info = employer_subscription_info($conn, $eid);
-      $plan = $employer['plan'] ?? 'free';
-    ?>
-    <?php if ($sub_info['active'] && $sub_info['type'] === 'UNLIMITED_MONTHLY'): ?>
-    <div style="background:linear-gradient(135deg,#0e9f6e 0%,#0a7a52 100%);color:white;padding:18px 22px;border-radius:14px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;box-shadow:0 4px 14px rgba(14,159,110,.25)">
-      <div>
-        <div style="font-size:13px;opacity:.85;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px"><i class="fa-solid fa-circle" style="font-size:10px"></i> 🟢 Subscription Active</div>
-        <div style="font-size:18px;font-weight:800">Unlimited Monthly Active</div>
-        <div style="font-size:13px;opacity:.9;margin-top:2px">Unlimited Driver Unlocks Included • <?php echo $sub_info['days_remaining']; ?> days remaining</div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="find-drivers.php" class="btn btn-sm" style="background:white;color:#0e9f6e;font-weight:700"><i class="fa-solid fa-magnifying-glass"></i> Browse Drivers</a>
-        <a href="employer-payment.php" class="btn btn-sm" style="background:rgba(255,255,255,.18);color:white;font-weight:700;border:1px solid rgba(255,255,255,.3)">Manage</a>
-      </div>
-    </div>
-    <?php elseif ($sub_info['type'] === 'UNLIMITED_MONTHLY' && !$sub_info['active']): ?>
-    <div class="alert alert-warning" style="margin-bottom:20px">
-      <i class="fa-solid fa-circle-exclamation"></i> <strong>Your Unlimited Monthly subscription has expired.</strong> <a href="employer-payment.php" class="btn btn-primary btn-sm" style="margin-left:8px">Renew Now</a>
-    </div>
-    <?php endif; ?>
+<?php if ($pending_driver): ?>
+<div class="dcard dash-get-listed" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+  <?php echo dash_avatar($pending_driver['full_name'], (string)$pending_driver['passport_photo'], 'lg'); ?>
+  <div style="flex:1;min-width:200px">
+    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--primary)">You were about to contact</div>
+    <b><?php echo sanitize(get_first_name($pending_driver['full_name'])); ?></b> · <?php echo sanitize($pending_driver['driver_type']); ?> · <?php echo sanitize($pending_driver['state']); ?> · Trust <?php echo (int)$pending_driver['overall_score']; ?>
+  </div>
+  <a href="employer-unlock.php?driver_id=<?php echo $pending_id; ?>" class="btn btn-primary"><i class="fa-solid fa-lock-open"></i> See their phone number</a>
+</div>
+<?php endif; ?>
 
-    <?php
-      // Show pending unlock intent driver (if employer tried to unlock before login/register)
-      $pending_id = (int)($_SESSION['unlock_intent_driver_id'] ?? 0);
-      $pending_driver = null;
-      if ($pending_id && $conn) {
-        $r = @mysqli_query($conn, "SELECT id, full_name, driver_type, state, lga, overall_score, passport_photo FROM drivers WHERE id=$pending_id LIMIT 1");
-        if ($r) $pending_driver = mysqli_fetch_assoc($r);
-      }
-      if ($pending_id && $pending_driver):
-    ?>
-    <div class="form-card" style="padding:0;overflow:hidden;border:1px solid #E0E7FF;margin-bottom:20px">
-      <div style="background:linear-gradient(135deg, var(--primary-soft) 0%, #F5F7FF 100%);padding:14px 18px;display:flex;gap:12px;align-items:center">
-        <div style="width:48px;height:48px;border-radius:12px;background:var(--primary-light);color:var(--primary);display:grid;place-items:center;font-weight:800;font-size:18px;overflow:hidden">
-          <?php if (!empty($pending_driver['passport_photo']) && file_exists(__DIR__.'/uploads/'.$pending_driver['passport_photo'])): ?>
-            <img src="uploads/<?php echo sanitize($pending_driver['passport_photo']); ?>" alt="" style="width:100%;height:100%;object-fit:cover">
-          <?php else: ?>
-            <span><?php echo strtoupper(substr(get_first_name($pending_driver['full_name']),0,1)); ?></span>
-          <?php endif; ?>
-        </div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--primary)">Pending unlock</div>
-          <div style="font-size:15px;font-weight:700"><?php echo sanitize(get_first_name($pending_driver['full_name'])); ?> • <?php echo sanitize($pending_driver['driver_type']); ?> • <?php echo sanitize($pending_driver['state']); ?> <span class="badge badge-soft" style="margin-left:6px">Trust <?php echo (int)$pending_driver['overall_score']; ?></span></div>
-        </div>
-        <div class="score-ring score-ring-sm" style="--pct:<?php echo (int)$pending_driver['overall_score']; ?>%"><span><?php echo (int)$pending_driver['overall_score']; ?></span></div>
-      </div>
-      <div style="padding:12px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <div>
-          <div style="font-weight:700;font-size:14px">You're one step away from contacting this driver.</div>
-          <div style="font-size:12px;color:var(--gray-600)">Choose a plan below to continue — phone & email revealed instantly.</div>
-        </div>
-        <a href="employer-unlock.php?driver_id=<?php echo $pending_id; ?>" class="btn btn-primary btn-sm"><i class="fa-solid fa-lock-open"></i> Continue to Unlock</a>
-      </div>
-    </div>
-    <?php endif; ?>
+<!-- Key numbers -->
+<div class="dash-tiles">
+  <a class="dtile" href="employer-payment.php"><i class="fa-solid fa-lock-open"></i><b><?php echo $unlocks_info['unlimited'] ? '∞' : (int)$unlocks_info['count']; ?></b><span>Unlocks available</span></a>
+  <a class="dtile" href="compare.php"><i class="fa-solid fa-bookmark" style="background:#fef3c7;color:#92400e"></i><b><?php echo (int)$saved_count; ?></b><span>Saved drivers</span></a>
+  <a class="dtile" href="employer-history.php"><i class="fa-solid fa-user-check" style="background:var(--success-light);color:var(--success)"></i><b><?php echo $unlocked_count; ?></b><span>Drivers contacted</span></a>
+  <a class="dtile" href="employer-profile.php"><i class="fa-solid fa-building" style="background:#e0f2fe;color:#0369a1"></i><b><?php echo (int)$completion; ?>%</b><span>Profile complete</span></a>
+</div>
 
-    <!-- Stats Cards: Plan, Available Unlocks, Saved, Unlocked, Hiring History count, Payments count, Completion -->
-    <?php
-      $unlocked_count = count($unlocks);
-      $payment_count = count($payments);
-      $sub_info = employer_subscription_info($conn, $eid);
-      $unlocked_this_month = $employer_stats['unlocks_this_month'] ?? 0;
-    ?>
-    <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px">
-      <div class="stat-card">
-        <h3>Current Plan</h3>
-        <div class="val" style="font-size:20px"><?php echo sanitize(employer_plan_label($plan)); ?></div>
-        <div style="font-size:12px;color:var(--gray-500)"><?php echo $plan === 'unlimited' ? 'Unlimited unlocks' : 'Pay per unlock'; ?></div>
-      </div>
-      <?php if ($sub_info['type'] === 'UNLIMITED_MONTHLY'): ?>
-      <div class="stat-card">
-        <h3>Subscription</h3>
-        <div class="val" style="font-size:20px;color:<?php echo $sub_info['active'] ? 'var(--success)' : 'var(--danger)'; ?>"><?php echo $sub_info['active'] ? 'Active' : 'Expired'; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)"><?php echo $sub_info['expiry_date'] ? 'Until ' . sanitize(substr($sub_info['expiry_date'], 0, 10)) : 'No expiry'; ?></div>
-      </div>
-      <div class="stat-card">
-        <h3>Days Remaining</h3>
-        <div class="val" style="font-size:20px"><?php echo $sub_info['days_remaining']; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)">Unlimited Plan</div>
-      </div>
-      <div class="stat-card">
-        <h3>Drivers Unlocked This Month</h3>
-        <div class="val" style="font-size:20px"><?php echo $unlocked_this_month; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)">Unlimited Plan</div>
-      </div>
-      <?php endif; ?>
-      <div class="stat-card">
-        <h3>Available Unlocks</h3>
-        <div class="val"><?php echo $unlocks_info['unlimited'] ? '∞' : $unlocks_info['count']; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)"><?php echo $unlocks_info['used'] ?? 0; ?> used</div>
-      </div>
-      <div class="stat-card">
-        <h3>Saved Drivers</h3>
-        <div class="val"><?php echo $saved_count; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)"><a href="compare.php" style="color:var(--primary)">Compare →</a></div>
-      </div>
-      <div class="stat-card">
-        <h3>Unlocked Drivers</h3>
-        <div class="val"><?php echo $unlocked_count; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)"><a href="employer-history.php" style="color:var(--primary)">History →</a></div>
-      </div>
-      <div class="stat-card">
-        <h3>Hiring History</h3>
-        <div class="val"><?php echo $unlocked_count; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)">Total unlocks</div>
-      </div>
-      <div class="stat-card">
-        <h3>Payments</h3>
-        <div class="val"><?php echo $payment_count; ?></div>
-        <div style="font-size:12px;color:var(--gray-500)"><a href="employer-payment.php" style="color:var(--primary)">Plans →</a></div>
-      </div>
-      <div class="stat-card">
-        <h3>Profile Completion</h3>
-        <div class="val"><?php echo $completion; ?>%</div>
-        <div style="font-size:12px;color:var(--gray-500)"><a href="employer-profile.php" style="color:var(--primary)">Edit →</a></div>
-      </div>
+<?php if ($jobs_ready): ?>
+<!-- Jobs & applicants -->
+<div class="dcard">
+  <div class="dcard-head"><h2><i class="fa-solid fa-briefcase" style="color:var(--primary)"></i> Your jobs & applicants</h2><a href="employer-post-job.php">+ Post a job</a></div>
+  <?php if (!$my_jobs): ?>
+    <div class="dempty"><i class="fa-solid fa-bullhorn"></i>Post a job for free and drivers who match get an alert on their phone. <br><a href="employer-post-job.php" class="btn btn-primary btn-sm" style="margin-top:10px">Post your first job</a></div>
+  <?php else: ?>
+    <div class="dlist">
+      <?php foreach ($my_jobs as $j): ?>
+        <a class="dlist-item" href="employer-post-job.php?id=<?php echo (int)$j['id']; ?>#applicants">
+          <div class="dash-avatar" style="width:38px;height:38px"><i class="fa-solid fa-briefcase"></i></div>
+          <div class="t"><b><?php echo sanitize($j['title']); ?></b><small><?php echo sanitize(job_subtitle($j)); ?> · <?php echo sanitize(ucfirst($j['status'])); ?></small></div>
+          <span class="badge <?php echo (int)$j['new_applicants'] ? 'badge-low' : 'badge-soft'; ?>"><?php echo (int)$j['applications_count']; ?> applicant<?php echo (int)$j['applications_count'] === 1 ? '' : 's'; ?></span>
+        </a>
+      <?php endforeach; ?>
     </div>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
 
-    <!-- Quick Actions -->
-    <div class="form-card" style="padding:18px;margin-bottom:24px">
-      <h3 style="font-size:15px;margin-bottom:12px">Quick Actions</h3>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a href="find-drivers.php" class="btn btn-primary btn-sm"><i class="fa-solid fa-magnifying-glass"></i> Browse Drivers</a>
-        <a href="compare.php" class="btn btn-dark btn-sm"><i class="fa-solid fa-bookmark"></i> Saved Drivers</a>
-        <a href="compare.php" class="btn btn-dark btn-sm"><i class="fa-solid fa-scale-balanced"></i> Compare</a>
-        <a href="employer-payment.php" class="btn btn-white btn-sm"><i class="fa-solid fa-credit-card"></i> Upgrade Plan</a>
-        <a href="employer-profile.php" class="btn btn-white btn-sm"><i class="fa-solid fa-building"></i> Profile</a>
-        <a href="employer-logout.php" class="btn btn-white btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+<div class="dash-cols">
+  <!-- Saved drivers -->
+  <div class="dcard">
+    <div class="dcard-head"><h2>Saved drivers</h2><?php if (count($saved) >= 2): ?><a href="compare.php">Compare</a><?php endif; ?></div>
+    <?php if (empty($saved)): ?>
+      <div class="dempty"><i class="fa-regular fa-bookmark"></i>Tap <b>Save</b> on drivers you like to build a shortlist.<br><a href="find-drivers.php" class="btn btn-dark btn-sm" style="margin-top:10px">Browse drivers</a></div>
+    <?php else: ?>
+      <div class="dlist">
+        <?php foreach (array_slice($saved, 0, 5) as $d): ?>
+          <a class="dlist-item" href="driver-profile.php?id=<?php echo (int)$d['id']; ?>">
+            <?php echo dash_avatar($d['full_name'], (string)$d['passport_photo']); ?>
+            <div class="t"><b><?php echo sanitize(get_first_name($d['full_name'])); ?></b><small><?php echo sanitize($d['driver_type']); ?> · <?php echo sanitize($d['state']); ?></small></div>
+            <span class="badge badge-soft">Trust <?php echo (int)$d['overall_score']; ?></span>
+          </a>
+        <?php endforeach; ?>
       </div>
-    </div>
-
-    <div class="dashboard-split" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-      <!-- Saved Drivers -->
-      <div>
-        <div class="form-card" style="padding:18px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-            <h3 style="font-size:15px;margin:0">Saved Drivers</h3>
-            <?php if (count($saved) >= 2): ?>
-            <a href="compare.php" class="btn btn-dark btn-sm" style="padding:6px 12px;font-size:12px">Compare</a>
-            <?php endif; ?>
-          </div>
-          <?php if (empty($saved)): ?>
-            <p style="color:var(--gray-500);font-size:13px;text-align:center;padding:20px 0">No saved drivers yet. <a href="find-drivers.php" style="color:var(--primary)">Browse drivers</a> and save favorites.</p>
-          <?php else: ?>
-            <div style="display:grid;gap:10px">
-              <?php foreach (array_slice($saved, 0, 5) as $d): ?>
-              <div style="display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--gray-100);border-radius:10px">
-                <div class="driver-avatar" style="width:44px;height:44px;font-size:16px">
-                  <?php if (!empty($d['passport_photo']) && file_exists(__DIR__.'/uploads/'.$d['passport_photo'])): ?>
-                    <img src="uploads/<?php echo sanitize($d['passport_photo']); ?>" alt="">
-                  <?php else: ?>
-                    <span><?php echo strtoupper(substr(get_first_name($d['full_name']),0,1)); ?></span>
-                  <?php endif; ?>
-                </div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:13px"><?php echo sanitize(get_first_name($d['full_name'])); ?></div>
-                  <div style="font-size:11px;color:var(--gray-500)"><?php echo sanitize($d['driver_type']); ?> • <?php echo sanitize($d['state']); ?></div>
-                </div>
-                <div class="score-ring score-ring-sm" style="--pct:<?php echo (int)$d['overall_score']; ?>%"><span><?php echo (int)$d['overall_score']; ?></span></div>
-                <a href="driver-profile.php?id=<?php echo (int)$d['id']; ?>" class="btn btn-white btn-sm" style="padding:5px 8px;font-size:11px">View</a>
-              </div>
-              <?php endforeach; ?>
-            </div>
-            <?php if (count($saved) > 5): ?>
-            <div style="text-align:center;margin-top:12px"><a href="compare.php" style="font-size:12px;color:var(--primary)">View all <?php echo count($saved); ?> saved →</a></div>
-            <?php endif; ?>
-          <?php endif; ?>
-        </div>
-      </div>
-
-      <!-- Recent Unlocks -->
-      <div>
-        <div class="form-card" style="padding:18px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-            <h3 style="font-size:15px;margin:0">Unlocked Drivers</h3>
-            <a href="employer-history.php" style="font-size:12px;color:var(--primary)">View all →</a>
-          </div>
-          <?php if (empty($unlocks)): ?>
-            <p style="color:var(--gray-500);font-size:13px;text-align:center;padding:20px 0">No unlocks yet. Unlock driver contacts when ready to hire.</p>
-          <?php else: ?>
-            <div style="display:grid;gap:10px">
-              <?php foreach (array_slice($unlocks, 0, 5) as $u): ?>
-              <div style="display:grid;gap:8px;padding:12px;border:1px solid var(--gray-100);border-radius:10px">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-                  <div>
-                    <div style="font-weight:600;font-size:13px"><?php echo sanitize($u['full_name'] ?? 'Driver'); ?></div>
-                    <div style="font-size:11px;color:var(--gray-500)"><?php echo sanitize($u['driver_type'] ?? ''); ?> • Unlocked <?php echo substr($u['created_at'], 0, 10); ?></div>
-                  </div>
-                  <span class="badge <?php echo $u['payment_status']==='unlocked'?'badge-low':'badge-medium'; ?>" style="font-size:10px"><?php echo sanitize($u['payment_status']); ?></span>
-                </div>
-                <?php if ($u['payment_status']==='unlocked'): ?>
-                <div style="display:grid;gap:4px;font-size:12px">
-                  <?php if (!empty($u['phone'])): ?><div><i class="fa-solid fa-phone" style="color:var(--primary);width:16px"></i> <a href="tel:<?php echo sanitize($u['phone']); ?>" style="color:var(--dark);font-weight:600"><?php echo sanitize($u['phone']); ?></a></div><?php endif; ?>
-                  <?php if (!empty($u['email'])): ?><div><i class="fa-solid fa-envelope" style="color:var(--primary);width:16px"></i> <a href="mailto:<?php echo sanitize($u['email']); ?>" style="color:var(--dark);font-weight:600"><?php echo sanitize($u['email']); ?></a></div><?php endif; ?>
-                  <?php
-                    $wa_dash = !empty($u['whatsapp']) ? $u['whatsapp'] : $u['phone'];
-                    if (!empty($wa_dash)):
-                  ?>
-                  <a href="<?php echo whatsapp_chat($wa_dash, 'Hello, I found you on SpringHire and would like to discuss a driving opportunity.'); ?>" target="_blank" rel="noopener" class="btn btn-sm" style="justify-content:flex-start;padding:4px 10px;font-size:11px;background:#25D366;color:white;border-color:#25D366"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
-                  <?php endif; ?>
-                </div>
-                <?php endif; ?>
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                  <?php if (!empty($u['driver_id'])): ?>
-                  <a href="driver-profile.php?id=<?php echo (int)$u['driver_id']; ?>" class="btn btn-white btn-sm" style="padding:4px 10px;font-size:11px">Profile</a>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <?php endforeach; ?>
-            </div>
-          <?php endif; ?>
-        </div>
-      </div>
-    </div>
-
-    <!-- Payment History -->
-    <?php if (!empty($payments)): ?>
-    <div class="form-card" style="padding:18px;margin-top:20px">
-      <h3 style="font-size:15px;margin-bottom:14px">Payment History</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>
-          <tbody>
-            <?php foreach ($payments as $p): ?>
-            <tr>
-              <td style="font-size:12px"><?php echo substr($p['created_at'], 0, 10); ?></td>
-              <td style="font-size:12px"><?php echo sanitize(employer_plan_label($p['plan'])); ?></td>
-              <td style="font-weight:600"><?php echo format_naira($p['amount']); ?></td>
-              <td><span class="badge <?php echo $p['payment_status']==='paid'?'badge-low':($p['payment_status']==='pending'?'badge-medium':'badge-high'); ?>" style="font-size:10px"><?php echo sanitize($p['payment_status']); ?></span></td>
-              <td style="font-size:11px;color:var(--gray-500);font-family:monospace"><?php echo sanitize($p['payment_ref'] ?? '—'); ?></td>
-            </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
-    </div>
     <?php endif; ?>
   </div>
-</section>
 
-<?php require_once 'includes/footer.php'; ?>
+  <!-- Contacted drivers -->
+  <div class="dcard">
+    <div class="dcard-head"><h2>Drivers you contacted</h2><a href="employer-history.php">See all</a></div>
+    <?php if (empty($unlocks)): ?>
+      <div class="dempty"><i class="fa-solid fa-lock"></i>Unlock a driver to see their phone and WhatsApp here.</div>
+    <?php else: ?>
+      <div class="dlist">
+        <?php foreach (array_slice($unlocks, 0, 5) as $u): $open = $u['payment_status'] === 'unlocked' || $u['payment_status'] === 'paid'; $wa = !empty($u['whatsapp']) ? $u['whatsapp'] : ($u['phone'] ?? ''); ?>
+          <div class="dlist-item" style="flex-wrap:wrap">
+            <?php echo dash_avatar($u['full_name'] ?? 'D'); ?>
+            <div class="t"><b><?php echo sanitize($u['full_name'] ?? 'Driver'); ?></b><small><?php echo sanitize($u['driver_type'] ?? ''); ?> · <?php echo sanitize(date('j M', strtotime($u['created_at']))); ?></small></div>
+            <?php if ($open && !empty($u['phone'])): ?>
+              <a href="tel:<?php echo sanitize($u['phone']); ?>" class="btn btn-white btn-sm" title="Call"><i class="fa-solid fa-phone"></i></a>
+              <?php if ($wa): ?><a href="<?php echo whatsapp_chat($wa, 'Hello, I found you on SpringHire and would like to discuss a driving opportunity.'); ?>" target="_blank" rel="noopener" class="btn btn-sm" style="background:#25D366;color:#fff;border-color:#25D366" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a><?php endif; ?>
+            <?php else: ?>
+              <span class="badge badge-medium"><?php echo sanitize($u['payment_status']); ?></span>
+            <?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+</div>
+
+<?php if (!empty($payments)): ?>
+<details class="dcard">
+  <summary style="cursor:pointer;font-weight:700;font-size:15px">Payment history <span style="font-weight:400;color:var(--gray-500);font-size:13px">(<?php echo count($payments); ?>)</span></summary>
+  <div class="table-wrap" style="margin-top:12px">
+    <table>
+      <thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>
+      <tbody>
+        <?php foreach ($payments as $p): ?>
+        <tr>
+          <td style="font-size:12px"><?php echo substr($p['created_at'], 0, 10); ?></td>
+          <td style="font-size:12px"><?php echo sanitize(employer_plan_label($p['plan'])); ?></td>
+          <td style="font-weight:600"><?php echo format_naira($p['amount']); ?></td>
+          <td><span class="badge <?php echo $p['payment_status']==='paid'?'badge-low':($p['payment_status']==='pending'?'badge-medium':'badge-high'); ?>" style="font-size:10px"><?php echo sanitize($p['payment_status']); ?></span></td>
+          <td style="font-size:11px;color:var(--gray-500);font-family:monospace"><?php echo sanitize($p['payment_ref'] ?? '—'); ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</details>
+<?php endif; ?>
+
+<?php dash_close(); require_once 'includes/footer.php'; ?>

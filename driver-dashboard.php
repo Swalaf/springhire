@@ -27,12 +27,6 @@ if ($conn) {
     // Get all dashboard stats in a single query
     $dashboard_stats = get_driver_dashboard_stats($conn, $did);
     
-    // Profile not finished yet: send the driver back to the step they stopped at.
-    if ($driver && (int)($driver['onboarding_step'] ?? 0) > 0) {
-        header('Location: register.php');
-        exit;
-    }
-
     $unlocks = driver_recent_unlocks($conn, $did, 10);
     $reviews = driver_recent_reviews($conn, $did, 10);
     $saved_count = $dashboard_stats['saved_count'];
@@ -63,217 +57,184 @@ $ver_label = $ver_labels[$verification['status']] ?? 'Unverified';
 // Subscription status label
 $sub_label = $subscription['verified_plus'] ? 'Verified+' : 'FREE';
 $sub_color = $subscription['verified_plus'] ? 'success' : 'soft';
+
+require_once __DIR__ . '/includes/dash-nav.php';
+require_once __DIR__ . '/includes/onboarding.php';
+
+// Where the driver stands: still signing up, waiting to be listed, or live.
+$ob_step = (int)($driver['onboarding_step'] ?? 0);
+$gaps = $driver ? driver_listing_gaps($driver) : [];
+$is_live = $profile_status === 'approved';
+$first = get_first_name($driver['full_name'] ?? $ds['name']);
+$photo = (string)($driver['passport_photo'] ?? '');
+$score = (int)($driver['overall_score'] ?? 0);
+$db_alerts = $conn ? get_notifications($conn, $did, 'driver', 5) : [];
+$jobs_ready = file_exists(__DIR__ . '/jobs.php') && function_exists('jobs_for_driver');
+$job_matches = $jobs_ready && $driver ? jobs_for_driver($conn, $driver, 4) : [];
+
+if ($is_live)                         { $pill = ['live', 'Live: employers can find you']; }
+elseif ($profile_status === 'suspended') { $pill = ['off', 'Suspended']; }
+elseif ($profile_status === 'rejected')  { $pill = ['off', 'Not approved']; }
+else                                  { $pill = ['wait', 'Not listed yet']; }
+
+dash_open('driver', 'home', $driver['full_name'] ?? $ds['name'], $photo, $driver['driver_type'] ?: 'Driver');
 ?>
-<section class="section" style="padding-top:32px">
-  <div class="container">
-    <?php if (!empty($_SESSION['onboarding_done'])): unset($_SESSION['onboarding_done']); ?>
-      <div class="alert alert-success" style="margin-bottom:18px"><i class="fa-solid fa-circle-check"></i> <strong>Registration complete!</strong> Our team will review your documents within 24–48 hours. Once approved, employers can find you.
-        <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('SpringHire — Registration Received', $driver['email'] ?? '', 'compact'); ?>
-      </div>
-    <?php endif; ?>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px">
-      <div>
-        <h1 style="font-size:28px;margin:0">Driver Dashboard</h1>
-        <p style="color:var(--gray-600);font-size:14px;margin:4px 0 0">Welcome back, <?php echo sanitize($ds['name']); ?></p>
-      </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a href="driver-edit-profile.php" class="btn btn-white"><i class="fa-solid fa-pen-to-square"></i> Edit Profile</a>
-        <a href="driver-profile.php?id=<?php echo $did; ?>" class="btn btn-primary" target="_blank"><i class="fa-solid fa-eye"></i> View Public Profile</a>
-        <a href="driver-logout.php" class="btn btn-white"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
-      </div>
-    </div>
 
-    <!-- Quick links bar -->
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
-      <a href="driver-verification.php" class="btn btn-sm btn-white"><i class="fa-solid fa-id-card"></i> Verification</a>
-      <a href="driver-subscription.php" class="btn btn-sm btn-white"><i class="fa-solid fa-badge-check"></i> Subscription</a>
-      <a href="driver-payments.php" class="btn btn-sm btn-white"><i class="fa-solid fa-receipt"></i> Payment History</a>
-      <a href="driver-edit-profile.php" class="btn btn-sm btn-white"><i class="fa-solid fa-user-pen"></i> Edit Profile</a>
-    </div>
+<?php if (!empty($_SESSION['onboarding_done'])): unset($_SESSION['onboarding_done']); ?>
+  <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <strong>Registration complete!</strong>
+    <?php echo $is_live ? 'You are now listed, so employers can find you.' : 'Finish the items below and you will be listed automatically.'; ?>
+    <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('SpringHire — Registration Received', $driver['email'] ?? '', 'compact'); ?>
+  </div>
+<?php endif; ?>
 
-    <!-- Status alerts -->
-    <?php if ($driver && $driver['status'] === 'pending'): ?>
-    <div class="alert alert-info" style="margin-bottom:20px">
-      <i class="fa-solid fa-clock"></i> <strong>Profile pending approval.</strong> Your documents are being reviewed. You will appear in employer search once approved.
-    </div>
-    <?php elseif ($driver && $driver['status'] === 'rejected'): ?>
-    <div class="alert alert-danger" style="margin-bottom:20px">
-      <i class="fa-solid fa-circle-xmark"></i> <strong>Profile not approved.</strong> Please update your documents and re-register if needed.
-    </div>
-    <?php endif; ?>
+<!-- Hero -->
+<div class="dash-hero">
+  <?php echo dash_avatar($driver['full_name'] ?? '', $photo, 'lg'); ?>
+  <div class="grow">
+    <h1>Hi <?php echo sanitize($first); ?> 👋</h1>
+    <p><?php echo sanitize(trim(($driver['driver_type'] ?: 'Driver') . ($driver['state'] ? ' · ' . $driver['state'] : ''))); ?></p>
+    <span class="pill <?php echo $pill[0]; ?>"><span class="dot"></span><?php echo sanitize($pill[1]); ?></span>
+  </div>
+  <?php if ($score > 0): ?>
+    <div class="dash-ring" style="--v:<?php echo $score; ?>" title="SpringTrust score"><span><?php echo $score; ?><small>Trust</small></span></div>
+  <?php endif; ?>
+  <div class="actions" style="width:100%">
+    <a href="driver-profile.php?id=<?php echo $did; ?>" class="btn btn-white btn-sm"><i class="fa-solid fa-eye"></i> View my profile</a>
+    <a href="driver-edit-profile.php" class="btn btn-white btn-sm"><i class="fa-solid fa-pen"></i> Edit profile</a>
+    <?php if ($jobs_ready): ?><a href="jobs.php" class="btn btn-yellow btn-sm"><i class="fa-solid fa-briefcase"></i> Find jobs</a><?php endif; ?>
+  </div>
+</div>
 
-    <!-- Overview: 4 status cards -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px">
-      <div class="form-card" style="padding:18px">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <div style="width:36px;height:36px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center"><i class="fa-solid fa-user-check"></i></div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-500)">Profile Status</div>
-        </div>
-        <div style="font-size:20px;font-weight:800"><?php echo sanitize($profile_status_label); ?></div>
-        <div style="font-size:12px;color:var(--gray-500);margin-top:4px"><?php echo $profile_status === 'approved' ? 'Visible in employer search' : 'Awaiting review'; ?></div>
-      </div>
-      <div class="form-card" style="padding:18px">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <div style="width:36px;height:36px;border-radius:10px;background:#E0F2FE;color:#0369A1;display:grid;place-items:center"><i class="fa-solid fa-id-card"></i></div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-500)">Verification Status</div>
-        </div>
-        <div style="font-size:20px;font-weight:800"><?php echo sanitize($ver_label); ?></div>
-        <div style="font-size:12px;color:var(--gray-500);margin-top:4px"><?php echo (int)$verification['uploaded']; ?> / <?php echo (int)$verification['total']; ?> documents uploaded</div>
-      </div>
-      <div class="form-card" style="padding:18px">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <div style="width:36px;height:36px;border-radius:10px;background:var(--success-light);color:var(--success);display:grid;place-items:center"><i class="fa-solid fa-badge-check"></i></div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-500)">Subscription Status</div>
-        </div>
-        <div style="font-size:20px;font-weight:800"><?php echo sanitize($sub_label); ?></div>
-        <div style="font-size:12px;color:var(--gray-500);margin-top:4px"><?php
-          if ($subscription['verified_plus'] && $subscription['expiry_date']) {
-              echo 'Expires ' . sanitize(substr($subscription['expiry_date'], 0, 10));
-          } else {
-              echo 'Upgrade for higher ranking';
-          }
-        ?></div>
-      </div>
-      <div class="form-card" style="padding:18px">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <div style="width:36px;height:36px;border-radius:10px;background:#FEF3C7;color:#92400E;display:grid;place-items:center"><i class="fa-solid fa-shield-halved"></i></div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-500)">SpringTrust Score</div>
-        </div>
-        <div style="font-size:20px;font-weight:800;color:<?php echo get_score_color((int)($driver['overall_score'] ?? 0)); ?>"><?php echo (int)($driver['overall_score'] ?? 0); ?> <span style="font-size:12px;color:var(--gray-500)">/ 100</span></div>
-        <div style="font-size:12px;color:var(--gray-500);margin-top:4px"><?php echo (int)$completion; ?>% profile complete</div>
-      </div>
-    </div>
+<?php if (!$is_live && $profile_status === 'pending'): ?>
+<!-- Get listed checklist -->
+<div class="dcard dash-get-listed">
+  <div class="dcard-head">
+    <h2><i class="fa-solid fa-rocket" style="color:var(--primary)"></i> Finish your profile to get hired</h2>
+    <span class="badge badge-soft"><?php echo (int)$completion; ?>% done</span>
+  </div>
+  <div class="dbar"><div style="width:<?php echo max(5, (int)$completion); ?>%"></div></div>
+  <p style="font-size:13px;color:var(--gray-600);margin:10px 0 0">Employers only see complete profiles. As soon as everything below is done, you're listed automatically, with no waiting for approval.</p>
+  <div class="checklist">
+    <?php foreach (ONBOARDING_STEPS as $n => $label):
+      $done = $ob_step === 0 || $n < $ob_step; $now = !$done && $n === $ob_step; ?>
+      <a class="check-item <?php echo $done ? 'done' : ($now ? 'now' : ''); ?>" href="<?php echo $done || $now ? 'register.php?step=' . $n : '#'; ?>">
+        <span class="box"><?php echo $done ? '<i class="fa-solid fa-check"></i>' : $n; ?></span>
+        <?php echo sanitize($label); ?><?php if ($now): ?><i class="fa-solid fa-arrow-right" style="margin-left:auto"></i><?php endif; ?>
+      </a>
+    <?php endforeach; ?>
+    <?php if ($ob_step === 0): foreach ($gaps as $g): ?>
+      <a class="check-item now" href="driver-verification.php"><span class="box">!</span><?php echo sanitize($g); ?><i class="fa-solid fa-arrow-right" style="margin-left:auto"></i></a>
+    <?php endforeach; endif; ?>
+  </div>
+  <?php if ($ob_step > 0): ?>
+    <a href="register.php?step=<?php echo $ob_step; ?>" class="btn btn-primary btn-block btn-lg">Continue: <?php echo sanitize(ONBOARDING_STEPS[$ob_step]); ?> <i class="fa-solid fa-arrow-right"></i></a>
+  <?php elseif ($gaps): ?>
+    <a href="driver-verification.php" class="btn btn-primary btn-block btn-lg">Finish now <i class="fa-solid fa-arrow-right"></i></a>
+  <?php endif; ?>
+</div>
+<?php elseif ($profile_status === 'rejected' || $profile_status === 'suspended'): ?>
+  <div class="alert alert-danger"><i class="fa-solid fa-circle-xmark"></i> <strong>Your profile is not visible to employers.</strong> Please contact support on WhatsApp so we can help you fix it.</div>
+<?php endif; ?>
 
-    <!-- Stats grid -->
-    <h3 style="font-size:14px;color:var(--gray-500);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 10px">Activity</h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px">
-      <div class="form-card" style="padding:18px;text-align:center">
-        <div style="font-size:26px;font-weight:800;color:var(--primary)"><?php echo number_format($profile_views); ?></div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Employer Views</div>
-      </div>
-      <div class="form-card" style="padding:18px;text-align:center">
-        <div style="font-size:26px;font-weight:800;color:var(--primary)"><?php echo number_format($search_appearances); ?></div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Search Appearances</div>
-      </div>
-      <div class="form-card" style="padding:18px;text-align:center">
-        <div style="font-size:26px;font-weight:800;color:var(--accent)"><?php echo number_format($saved_by_employers); ?></div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Saved By Employers</div>
-      </div>
-      <div class="form-card" style="padding:18px;text-align:center">
-        <div style="font-size:26px;font-weight:800;color:var(--success)"><?php echo number_format($contact_unlocks); ?></div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Contact Unlock Count</div>
-      </div>
-      <div class="form-card" style="padding:18px;text-align:center">
-        <div style="font-size:26px;font-weight:800;color:var(--warning)"><?php echo number_format((float)($driver['avg_rating'] ?? 0), 1); ?> <i class="fa-solid fa-star" style="font-size:14px;color:#F59E0B"></i></div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Employer Rating</div>
-      </div>
-      <div class="form-card" style="padding:18px;text-align:center">
-        <div style="font-size:26px;font-weight:800;color:var(--primary)"><?php echo (int)$completion; ?>%</div>
-        <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Profile Completion</div>
-      </div>
-    </div>
+<!-- Activity -->
+<div class="dash-tiles">
+  <div class="dtile"><i class="fa-solid fa-eye"></i><b><?php echo number_format($profile_views); ?></b><span>Profile views</span></div>
+  <div class="dtile"><i class="fa-solid fa-bookmark" style="background:#fef3c7;color:#92400e"></i><b><?php echo number_format($saved_by_employers); ?></b><span>Saved by employers</span></div>
+  <div class="dtile"><i class="fa-solid fa-phone" style="background:var(--success-light);color:var(--success)"></i><b><?php echo number_format($contact_unlocks); ?></b><span>Employers contacted you</span></div>
+  <div class="dtile"><i class="fa-solid fa-star" style="background:#fef3c7;color:#d97706"></i><b><?php echo number_format((float)($driver['avg_rating'] ?? 0), 1); ?></b><span><?php echo (int)($driver['review_count'] ?? 0); ?> reviews</span></div>
+</div>
 
-    <!-- SpringTrust Breakdown -->
-    <div class="form-card" style="padding:18px;margin-bottom:20px">
-      <h3 style="font-size:15px;margin:0 0 14px">SpringTrust™ Breakdown</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
-        <?php
-        $traits = [
-          'Integrity' => $driver['integrity_score'] ?? 0,
-          'Reliability' => $driver['reliability_score'] ?? 0,
-          'Professionalism' => $driver['professionalism_score'] ?? 0,
-          'Customer Care' => $driver['customer_care_score'] ?? 0,
-          'Financial' => $driver['financial_score'] ?? 0,
-          'Responsibility' => $driver['responsibility_score'] ?? 0,
-          'Experience' => $driver['experience_score'] ?? 0,
-        ];
-        foreach ($traits as $name => $score):
-          $color = get_score_color($score);
-        ?>
-        <div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="font-weight:600"><?php echo $name; ?></span><span style="font-weight:700;color:<?php echo $color; ?>"><?php echo (int)$score; ?>%</span></div>
-          <div style="height:8px;background:var(--gray-100);border-radius:999px;overflow:hidden"><div style="width:<?php echo (int)$score; ?>%;height:100%;background:<?php echo $color; ?>;border-radius:999px"></div></div>
-        </div>
+<?php if ($jobs_ready): ?>
+<!-- Jobs for you -->
+<div class="dcard">
+  <div class="dcard-head"><h2><i class="fa-solid fa-briefcase" style="color:var(--primary)"></i> Jobs for you</h2><a href="jobs.php">See all jobs</a></div>
+  <?php if (!$job_matches): ?>
+    <div class="dempty"><i class="fa-solid fa-briefcase"></i>No matching jobs right now. Turn on job alerts and we'll tell you the moment one is posted.</div>
+  <?php else: ?>
+    <div class="dlist">
+      <?php foreach ($job_matches as $j): ?>
+        <a class="dlist-item" href="<?php echo sanitize(job_url($j)); ?>">
+          <div class="dash-avatar" style="width:38px;height:38px"><i class="fa-solid fa-briefcase"></i></div>
+          <div class="t"><b><?php echo sanitize($j['title']); ?></b><small><?php echo sanitize(job_subtitle($j)); ?></small></div>
+          <i class="fa-solid fa-chevron-right" style="color:var(--gray-300)"></i>
+        </a>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<div class="dash-cols">
+  <!-- Employer interest -->
+  <div class="dcard">
+    <div class="dcard-head"><h2>Employers who contacted you</h2></div>
+    <?php if (empty($unlocks)): ?>
+      <div class="dempty"><i class="fa-solid fa-building"></i><?php echo $is_live ? 'No employer has unlocked your contact yet. A complete profile with a clear photo gets more calls.' : 'Once you are listed, employers who unlock your contact show up here.'; ?></div>
+    <?php else: ?>
+      <div class="dlist">
+        <?php foreach (array_slice($unlocks, 0, 5) as $u): ?>
+          <div class="dlist-item">
+            <?php echo dash_avatar($u['company_name'] ?? 'E'); ?>
+            <div class="t"><b><?php echo sanitize($u['company_name'] ?? 'Employer'); ?></b><small><?php echo sanitize($u['contact_person'] ?? ''); ?> · <?php echo sanitize(date('j M', strtotime($u['created_at']))); ?></small></div>
+          </div>
         <?php endforeach; ?>
       </div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
-      <!-- Recent Unlocks -->
-      <div class="form-card" style="padding:18px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <h3 style="font-size:15px;margin:0">Recent Unlocks</h3>
-          <span class="badge badge-low" style="font-size:10px"><?php echo number_format($contact_unlocks); ?> total</span>
-        </div>
-        <?php if (empty($unlocks)): ?>
-          <p style="color:var(--gray-500);font-size:13px;text-align:center;padding:20px 0">No unlocks yet. Employers will unlock your contact when ready to hire.</p>
-        <?php else: ?>
-          <div style="display:grid;gap:10px">
-            <?php foreach (array_slice($unlocks, 0, 5) as $u): ?>
-            <div style="display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--gray-100);border-radius:10px;flex-wrap:wrap">
-              <div style="flex:1;min-width:140px">
-                <div style="font-weight:600;font-size:13px"><?php echo sanitize($u['company_name'] ?? 'Employer'); ?></div>
-                <div style="font-size:11px;color:var(--gray-500)"><?php echo sanitize($u['contact_person'] ?? ''); ?> • <?php echo substr($u['created_at'], 0, 10); ?></div>
-              </div>
-              <span class="badge badge-low" style="font-size:10px"><?php echo sanitize($u['payment_status']); ?></span>
-            </div>
-            <?php endforeach; ?>
-          </div>
-        <?php endif; ?>
-      </div>
-
-      <!-- Recent Notifications -->
-      <div class="form-card" style="padding:18px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <h3 style="font-size:15px;margin:0">Recent Notifications</h3>
-          <span class="badge badge-soft" style="font-size:10px"><?php echo count($notifications); ?></span>
-        </div>
-        <?php if (empty($notifications)): ?>
-          <p style="color:var(--gray-500);font-size:13px;text-align:center;padding:20px 0">No new notifications.</p>
-        <?php else: ?>
-          <div style="display:grid;gap:10px;max-height:360px;overflow-y:auto">
-            <?php foreach (array_slice($notifications, 0, 8) as $n):
-              $bg = 'var(--gray-50)'; $bd = 'var(--gray-100)'; $ic = 'var(--gray-500)';
-              if ($n['color'] === 'success') { $bg='#F0FDF4'; $bd='#BBF7D0'; $ic='var(--success)'; }
-              elseif ($n['color'] === 'warning') { $bg='#FEF3C7'; $bd='#FDE68A'; $ic='#92400E'; }
-              elseif ($n['color'] === 'danger') { $bg='#FEE2E2'; $bd='#FCA5A5'; $ic='#991B1B'; }
-              elseif ($n['color'] === 'info') { $bg='#E0F2FE'; $bd='#BAE6FD'; $ic='#0369A1'; }
-              elseif ($n['color'] === 'primary') { $bg='var(--primary-soft)'; $bd='#C7D2FE'; $ic='var(--primary)'; }
-            ?>
-            <a href="<?php echo sanitize($n['link']); ?>" style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid <?php echo $bd; ?>;background:<?php echo $bg; ?>;border-radius:10px;text-decoration:none;color:inherit">
-              <div style="width:32px;height:32px;border-radius:8px;background:white;display:grid;place-items:center;color:<?php echo $ic; ?>;flex-shrink:0"><i class="fa-solid <?php echo sanitize($n['icon']); ?>"></i></div>
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600;font-size:13px"><?php echo sanitize($n['title']); ?></div>
-                <div style="font-size:12px;color:var(--gray-600)"><?php echo sanitize($n['body']); ?></div>
-              </div>
-              <div style="font-size:10px;color:var(--gray-400);white-space:nowrap"><?php echo sanitize($n['time']); ?></div>
-            </a>
-            <?php endforeach; ?>
-          </div>
-        <?php endif; ?>
-      </div>
-    </div>
-
-    <!-- Profile Completion -->
-    <div class="form-card" style="padding:18px;margin-top:20px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
-        <h3 style="font-size:15px;margin:0">Profile Strength</h3>
-        <a href="driver-edit-profile.php" class="btn btn-dark btn-sm"><i class="fa-solid fa-pen-to-square"></i> Edit Profile</a>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <div style="flex:1;min-width:200px">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
-            <span style="font-weight:600">Completion</span>
-            <span style="font-weight:700;color:var(--primary)"><?php echo (int)$completion; ?>%</span>
-          </div>
-          <div style="height:10px;background:var(--gray-100);border-radius:999px;overflow:hidden">
-            <div style="width:<?php echo (int)$completion; ?>%;height:100%;background:var(--primary);border-radius:999px;transition:width .3s"></div>
-          </div>
-        </div>
-      </div>
-      <p style="font-size:12px;color:var(--gray-500);margin-top:10px">A complete profile (80%+) is required to appear in the marketplace.</p>
-    </div>
+    <?php endif; ?>
   </div>
-</section>
 
-<?php require_once 'includes/footer.php'; ?>
+  <!-- Alerts -->
+  <div class="dcard">
+    <div class="dcard-head"><h2>Latest alerts</h2><a href="notifications.php">See all</a></div>
+    <?php $list = $db_alerts ?: array_slice($notifications, 0, 5); ?>
+    <?php if (!$list): ?>
+      <div class="dempty"><i class="fa-regular fa-bell"></i>No alerts yet.</div>
+    <?php else: ?>
+      <div class="dlist">
+        <?php foreach ($list as $n): ?>
+          <a class="dlist-item" href="<?php echo sanitize($n['link'] ?? 'notifications.php'); ?>">
+            <div class="dash-avatar" style="width:36px;height:36px;border-radius:10px"><i class="fa-solid <?php echo sanitize($n['icon'] ?? 'fa-bell'); ?>"></i></div>
+            <div class="t"><b><?php echo sanitize($n['title']); ?></b><small><?php echo sanitize($n['body']); ?></small></div>
+          </a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+</div>
+
+<?php if (!empty($reviews)): ?>
+<div class="dcard">
+  <div class="dcard-head"><h2><i class="fa-solid fa-star" style="color:#d97706"></i> What employers say</h2></div>
+  <div class="dlist">
+    <?php foreach (array_slice($reviews, 0, 3) as $r):
+      $stars = (int)round(((int)$r['professionalism'] + (int)$r['communication'] + (int)$r['attendance'] + (int)$r['vehicle_care'] + (int)$r['reliability']) / 5);
+      $stars = max(0, min(5, $stars)); ?>
+      <div class="dlist-item"><div class="t"><b style="color:#d97706"><?php echo str_repeat('★', $stars) . str_repeat('☆', 5 - $stars); ?> <span style="color:var(--gray-700);font-weight:600">· <?php echo sanitize($r['employer_name'] ?? 'Employer'); ?></span></b><small><?php echo sanitize($r['comment'] ?? ''); ?></small></div></div>
+    <?php endforeach; ?>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php if ($is_live && !$subscription['verified_plus']): ?>
+<div class="dcard" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,#fffbeb,#fff)">
+  <div style="font-size:30px">🏅</div>
+  <div style="flex:1;min-width:200px"><b>Get Verified+ and appear at the top of searches</b><div style="font-size:13px;color:var(--gray-600)">Verified badge, higher ranking and a featured profile. ₦<?php echo number_format(VERIFIED_PLUS_PRICE); ?> launch price.</div></div>
+  <a href="driver-subscription.php" class="btn btn-dark btn-sm">See Verified+</a>
+</div>
+<?php endif; ?>
+
+<?php if ($score > 0): ?>
+<details class="dcard">
+  <summary style="cursor:pointer;font-weight:700;font-size:15px">SpringTrust™ breakdown <span style="font-weight:400;color:var(--gray-500);font-size:13px">(what employers see)</span></summary>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px">
+    <?php foreach (['Integrity' => 'integrity_score', 'Reliability' => 'reliability_score', 'Professionalism' => 'professionalism_score', 'Customer Care' => 'customer_care_score', 'Financial' => 'financial_score', 'Responsibility' => 'responsibility_score', 'Experience' => 'experience_score'] as $name => $col):
+      $v = (int)($driver[$col] ?? 0); $c = get_score_color($v); ?>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="font-weight:600"><?php echo $name; ?></span><span style="font-weight:700;color:<?php echo $c; ?>"><?php echo $v; ?>%</span></div>
+        <div class="dbar" style="height:8px"><div style="width:<?php echo $v; ?>%;background:<?php echo $c; ?>"></div></div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+</details>
+<?php endif; ?>
+
+<?php dash_close(); require_once 'includes/footer.php'; ?>

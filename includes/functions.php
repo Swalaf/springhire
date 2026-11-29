@@ -502,6 +502,41 @@ function update_profile_completion($conn, $driver_id) {
     if (!$res || !($d = mysqli_fetch_assoc($res))) return;
     $pct = profile_completion($d);
     @mysqli_query($conn, "UPDATE drivers SET profile_completion=$pct WHERE id=$id");
+    auto_list_driver($conn, $id);
+}
+
+/** What a driver still needs before being listed automatically (empty array = ready). */
+function driver_listing_gaps(array $d): array {
+    $gaps = [];
+    if ((int)($d['onboarding_step'] ?? 0) > 0) $gaps[] = 'Finish all 4 sign-up steps';
+    if (empty($d['passport_photo'])) $gaps[] = 'Upload your passport photo';
+    if (empty($d['drivers_licence'])) $gaps[] = "Upload your driver's licence";
+    if (empty($d['selfie'])) $gaps[] = 'Upload a selfie holding your licence';
+    if (!preg_match('/^\d{11}$/', (string)($d['nin'] ?? ''))) $gaps[] = 'Add your 11-digit NIN';
+    if (profile_completion($d) < 80) $gaps[] = 'Complete your profile to at least 80%';
+    return $gaps;
+}
+
+/**
+ * List a driver automatically as soon as everything required is filled in (no admin
+ * approval needed). Only moves 'pending' to 'approved': rejected or suspended drivers stay
+ * as they are, and admins can still suspend anyone.
+ */
+function auto_list_driver($conn, $driver_id): bool {
+    if (!$conn || !$driver_id) return false;
+    $id = (int)$driver_id;
+    $res = @mysqli_query($conn, "SELECT * FROM drivers WHERE id=$id LIMIT 1");
+    if (!$res || !($d = mysqli_fetch_assoc($res))) return false;
+    if (($d['status'] ?? '') !== 'pending' || ($d['incident_status'] ?? '') === 'Suspended') return false;
+    if (driver_listing_gaps($d)) return false;
+    @mysqli_query($conn, "UPDATE drivers SET status='approved' WHERE id=$id AND status='pending'");
+    if (mysqli_affected_rows($conn) < 1) return false;
+    if (function_exists('send_notification')) {
+        send_notification($conn, $id, 'driver', 'profile_approved', "You're live on SpringHire!",
+            'Your profile is complete, so employers can now find you and contact you.', 'driver-dashboard.php');
+    }
+    if (function_exists('audit_log')) audit_log($conn, 'driver_auto_listed', 'Driver #' . $id . ' listed automatically (profile complete)');
+    return true;
 }
 
 // Featured still active (no expiry or future expiry)

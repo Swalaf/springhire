@@ -64,7 +64,7 @@ function ob_driver($conn, int $driver_id): ?array {
 
 /** Where a driver should go right after logging in. */
 function ob_after_login_url(?array $driver): string {
-    return ($driver && (int)($driver['onboarding_step'] ?? 0) > 0) ? 'register.php' : 'driver-dashboard.php';
+    return 'driver-dashboard.php'; // the dashboard shows what is left to finish
 }
 
 /** Funnel numbers for the admin report: unique visitors/drivers reaching each point. */
