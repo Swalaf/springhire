@@ -354,15 +354,29 @@ function generate_token($length = 32) {
 
 // Improved email via PHP mail() with spam-reduction headers
 function send_email($to, $subject, $body) {
-    $headers = "From: " . SITE_NAME . " <" . SITE_EMAIL . ">\r\n";
-    $headers .= "Reply-To: " . SITE_EMAIL . "\r\n";
+    // Built to look like a normal, well-formed email so inbox providers trust it:
+    // encoded subject/name, a plain-text copy next to the HTML, our own Message-ID,
+    // a real Reply-To mailbox, and no "X-Mailer: PHP" / priority headers that spam filters dislike.
+    $domain = substr(strrchr(SITE_EMAIL, '@'), 1) ?: 'springhire.ng';
+    $reply = defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : SITE_EMAIL;
+    $boundary = 'sh-' . bin2hex(random_bytes(12));
+    $text = trim(html_entity_decode(strip_tags(preg_replace(
+        ['~<(br|/p|/div|/h[1-6]|/li|hr)[^>]*>~i', '~<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>~is', '~[ \t]+~'],
+        ["\n", '$2 ($1)', ' '], $body)), ENT_QUOTES, 'UTF-8'));
+    $text = preg_replace("~\n\s*\n\s*\n+~", "\n\n", $text);
+
+    $headers  = 'From: ' . mb_encode_mimeheader(SITE_NAME, 'UTF-8') . ' <' . SITE_EMAIL . ">\r\n";
+    $headers .= 'Reply-To: ' . $reply . "\r\n";
+    $headers .= 'Date: ' . date('r') . "\r\n";
+    $headers .= 'Message-ID: <' . bin2hex(random_bytes(10)) . '.' . time() . '@' . $domain . ">\r\n";
     $headers .= "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "X-Mailer: PHP/" . phpversion() . "\r\n";
-    $headers .= "X-Priority: 3\r\n";
-    $headers .= "X-MSMail-Priority: Normal\r\n";
-    $headers .= "List-Unsubscribe: <" . BASE_URL . "/unsubscribe.php>\r\n";
-    return @mail($to, $subject, $body, $headers);
+    $headers .= 'Content-Type: multipart/alternative; boundary="' . $boundary . "\"\r\n";
+
+    $msg  = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text));
+    $msg .= "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body));
+    $msg .= "--$boundary--\r\n";
+
+    return @mail($to, mb_encode_mimeheader($subject, 'UTF-8', 'B'), $msg, $headers);
 }
 
 // Email verification helpers (disabled — all accounts are auto-verified)
@@ -389,12 +403,13 @@ function is_email_verified($conn, $id, $type = 'driver') {
 function email_template($title, $content) {
     return '<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f5f5f5;padding:20px">
     <div style="max-width:560px;margin:0 auto;background:white;border-radius:12px;padding:28px;border:1px solid #e5e7eb">
-    <div style="font-weight:800;font-size:18px;color:#0B1220;margin-bottom:4px">SpringHire</div>
+    <div style="font-weight:800;font-size:18px;color:#0B1220;margin-bottom:4px"><img src="https://springhire.ng/images/logo-mark.png" width="36" height="36" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px;margin-right:10px"><span style="vertical-align:middle">SpringHire</span></div>
     <div style="font-size:11px;color:#0F3BFF;font-weight:700;letter-spacing:0.1em;margin-bottom:20px">POWERED BY SPRING DISPATCH</div>
     <h2 style="color:#0B1220;font-size:20px;margin:0 0 12px">'.$title.'</h2>
     <div style="color:#4B5563;font-size:14px;line-height:1.6">'.$content.'</div>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0">
-    <p style="font-size:12px;color:#9CA3AF">© '.date('Y').' SpringHire. Nigeria\'s Trusted Driver Verification & Hiring Platform.</p>
+    <p style="font-size:12px;color:#9CA3AF;margin:0 0 6px">You are receiving this because you have an account or contacted SpringHire at springhire.ng. Add '.SITE_EMAIL.' to your contacts so our emails reach your inbox.</p>
+    <p style="font-size:12px;color:#9CA3AF;margin:0">© '.date('Y').' SpringHire. Nigeria\'s Trusted Driver Verification & Hiring Platform. Questions? Reply to this email or write to '.(defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : SITE_EMAIL).'.</p>
     </div></body></html>';
 }
 
@@ -487,6 +502,41 @@ function update_profile_completion($conn, $driver_id) {
     if (!$res || !($d = mysqli_fetch_assoc($res))) return;
     $pct = profile_completion($d);
     @mysqli_query($conn, "UPDATE drivers SET profile_completion=$pct WHERE id=$id");
+    auto_list_driver($conn, $id);
+}
+
+/** What a driver still needs before being listed automatically (empty array = ready). */
+function driver_listing_gaps(array $d): array {
+    $gaps = [];
+    if ((int)($d['onboarding_step'] ?? 0) > 0) $gaps[] = 'Finish all 4 sign-up steps';
+    if (empty($d['passport_photo'])) $gaps[] = 'Upload your passport photo';
+    if (empty($d['drivers_licence'])) $gaps[] = "Upload your driver's licence";
+    if (empty($d['selfie'])) $gaps[] = 'Upload a selfie holding your licence';
+    if (!preg_match('/^\d{11}$/', (string)($d['nin'] ?? ''))) $gaps[] = 'Add your 11-digit NIN';
+    if (profile_completion($d) < 80) $gaps[] = 'Complete your profile to at least 80%';
+    return $gaps;
+}
+
+/**
+ * List a driver automatically as soon as everything required is filled in (no admin
+ * approval needed). Only moves 'pending' to 'approved': rejected or suspended drivers stay
+ * as they are, and admins can still suspend anyone.
+ */
+function auto_list_driver($conn, $driver_id): bool {
+    if (!$conn || !$driver_id) return false;
+    $id = (int)$driver_id;
+    $res = @mysqli_query($conn, "SELECT * FROM drivers WHERE id=$id LIMIT 1");
+    if (!$res || !($d = mysqli_fetch_assoc($res))) return false;
+    if (($d['status'] ?? '') !== 'pending' || ($d['incident_status'] ?? '') === 'Suspended') return false;
+    if (driver_listing_gaps($d)) return false;
+    @mysqli_query($conn, "UPDATE drivers SET status='approved' WHERE id=$id AND status='pending'");
+    if (mysqli_affected_rows($conn) < 1) return false;
+    if (function_exists('send_notification')) {
+        send_notification($conn, $id, 'driver', 'profile_approved', "You're live on SpringHire!",
+            'Your profile is complete, so employers can now find you and contact you.', 'driver-dashboard.php');
+    }
+    if (function_exists('audit_log')) audit_log($conn, 'driver_auto_listed', 'Driver #' . $id . ' listed automatically (profile complete)');
+    return true;
 }
 
 // Featured still active (no expiry or future expiry)
@@ -672,10 +722,56 @@ function employer_profile_completion($employer) {
 }
 
 // ─── Paystack helpers (cPanel-friendly, no Composer) ─────────────
+// Paystack currency (admin setting overrides config default)
+function paystack_currency() {
+    global $conn;
+    $v = '';
+    if (isset($conn) && $conn && function_exists('get_setting')) {
+        try { $v = strtoupper(trim((string)get_setting($conn, 'paystack_currency', ''))); } catch (Throwable $e) { $v = ''; }
+    }
+    if ($v === '' && defined('PAYSTACK_CURRENCY')) { $v = strtoupper(trim((string)PAYSTACK_CURRENCY)); }
+    return $v !== '' ? $v : 'NGN';
+}
+// Mode of a key: 'live', 'test' or '' (unknown)
+function paystack_key_mode($key) {
+    if (preg_match('/^(sk|pk)_(live|test)_/', (string)$key, $m)) return $m[2];
+    return '';
+}
+// Live API check of the currently effective secret key. Returns [bool ok, string message].
+function paystack_test_connection() {
+    $sk = paystack_secret_key();
+    if ($sk === '') return [false, 'No secret key is set.'];
+    if (!function_exists('curl_init')) return [false, 'cURL is not available on this server.'];
+    $ch = curl_init('https://api.paystack.co/bank?perPage=1');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $sk, 'Cache-Control: no-cache']]);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($body === false) return [false, 'Could not reach Paystack: ' . $err];
+    $j = json_decode($body, true);
+    if ($code === 200 && !empty($j['status'])) return [true, 'Connected to Paystack. The secret key is valid (' . strtoupper(paystack_key_mode($sk) ?: 'unknown') . ' mode).'];
+    $m = is_array($j) && !empty($j['message']) ? $j['message'] : ('HTTP ' . $code);
+    return [false, 'Paystack rejected the key: ' . $m];
+}
+
+// Paystack keys: admin-saved settings (Admin > Settings) override config.php defaults
+function paystack_setting_key($name, $const) {
+    global $conn;
+    $v = '';
+    if (isset($conn) && $conn && function_exists('get_setting')) {
+        try { $v = trim((string)get_setting($conn, $name, '')); } catch (Throwable $e) { $v = ''; }
+    }
+    if ($v === '' && defined($const)) { $v = trim((string)constant($const)); }
+    return $v;
+}
+function paystack_secret_key() { return paystack_setting_key('paystack_secret_key', 'PAYSTACK_SECRET_KEY'); }
+function paystack_public_key() { return paystack_setting_key('paystack_public_key', 'PAYSTACK_PUBLIC_KEY'); }
+
 function paystack_enabled() {
     // In dev/test mode, Paystack is never called even if keys are present.
     if (is_dev_payment_mode()) return false;
-    return defined('PAYSTACK_SECRET_KEY') && PAYSTACK_SECRET_KEY !== '' && defined('PAYSTACK_PUBLIC_KEY') && PAYSTACK_PUBLIC_KEY !== '';
+    return paystack_secret_key() !== '' && paystack_public_key() !== '';
 }
 
 // Development / Local payment simulation mode
@@ -696,7 +792,7 @@ function paystack_initialize($email, $amount_naira, $reference, $callback_url, $
     $payload = [
         'email' => $email,
         'amount' => $amount_kobo,
-        'currency' => defined('PAYSTACK_CURRENCY') ? PAYSTACK_CURRENCY : 'NGN',
+        'currency' => defined('PAYSTACK_CURRENCY') ? paystack_currency() : 'NGN',
         'reference' => $reference,
         'callback_url' => $callback_url,
         'metadata' => $metadata,
@@ -707,7 +803,7 @@ function paystack_initialize($email, $amount_naira, $reference, $callback_url, $
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => json_encode($payload),
         CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,
+            'Authorization: Bearer ' . paystack_secret_key(),
             'Content-Type: application/json',
             'Cache-Control: no-cache',
         ],
@@ -731,7 +827,7 @@ function paystack_verify($reference) {
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,
+            'Authorization: Bearer ' . paystack_secret_key(),
             'Cache-Control: no-cache',
         ],
         CURLOPT_TIMEOUT => 30,
@@ -1169,4 +1265,3 @@ function send_driver_review_notification($driver_email, $driver_name, $employer_
     ));
 }
 ?>
-

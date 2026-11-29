@@ -90,6 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_message'])) {
             <div style="width:64px;height:64px;border-radius:50%;background:var(--success-light);color:var(--success);display:grid;place-items:center;margin:0 auto 14px;font-size:24px"><i class="fa-solid fa-check"></i></div>
             <h3 style="margin-bottom:8px">Message Sent!</h3>
             <p style="color:var(--gray-600);font-size:14px;margin-bottom:16px">We'll get back to you within 24–48 hours.</p>
+            <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('We received your message', '', 'compact'); ?>
+            <div style="height:14px"></div>
             <a href="index.php" class="btn btn-dark btn-sm">Back Home</a>
           </div>
         <?php else: ?>

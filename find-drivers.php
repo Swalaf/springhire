@@ -1,7 +1,8 @@
 <?php
-$page_title = 'Find Drivers';
-$page_desc = 'Search verified drivers across Nigeria. Filter by type, state, experience, salary and SpringTrust score.';
+$page_title = !empty($landing) ? $landing['title'] : 'Find Drivers';
+$page_desc = !empty($landing) ? $landing['desc'] : 'Search verified drivers across Nigeria. Filter by type, state, experience, salary and SpringTrust score.';
 require_once 'includes/header.php';
+require_once __DIR__ . '/includes/seo-landing.php';
 
 // Filters
 $type = trim($_GET['type'] ?? '');
@@ -87,14 +88,34 @@ if ($conn) {
 <section class="section" style="padding-top:40px">
   <div class="container">
     <div class="section-head" style="margin-bottom:28px" data-aos="fade-up">
+      <?php if (!empty($landing)): ?>
+      <span class="kicker"><i class="fa-solid fa-location-dot"></i> <?php echo sanitize($landing['state'] !== '' ? sh_state_name($landing['state']) : 'Nationwide'); ?></span>
+      <h1 style="font-size:clamp(26px,4vw,38px)"><?php echo sanitize($landing['h1']); ?></h1>
+      <p style="max-width:760px;margin:0 auto"><?php echo $landing['intro']; ?></p>
+      <?php else: ?>
       <span class="kicker"><i class="fa-solid fa-magnifying-glass"></i> Search Nationwide</span>
-      <h2>Find Verified Drivers</h2>
+      <h1 style="font-size:clamp(26px,4vw,38px)">Find Verified Drivers</h1>
       <p>Filter by type, location, experience and SpringTrust™ score. Unlock contact when ready.</p>
+      <?php endif; ?>
     </div>
 
     <div class="search-layout">
       <!-- Filters -->
-      <aside class="filter-panel" data-aos="fade-right">
+      <?php
+        // On phones the filters sit behind this button so drivers show first.
+        $active_filters = count(array_filter([$type, $state, $lga, $exp_min, $salary_max, $emp_pref, $score_min, $available, $license, $verified_plus, $featured]));
+        // Preselect the state dropdown (it is keyed by state ID).
+        $state_sel_id = '';
+        if ($state !== '' && $conn) {
+            $st = mysqli_prepare($conn, "SELECT id FROM states WHERE name=? LIMIT 1");
+            if ($st) { mysqli_stmt_bind_param($st, 's', $state); mysqli_stmt_execute($st); $rr = mysqli_fetch_assoc(mysqli_stmt_get_result($st)); $state_sel_id = $rr ? (string)$rr['id'] : ''; mysqli_stmt_close($st); }
+        }
+      ?>
+      <button type="button" class="btn btn-white btn-block filter-toggle" aria-expanded="false" aria-controls="filterPanel"
+        onclick="var p=document.getElementById('filterPanel');var o=p.classList.toggle('open');this.setAttribute('aria-expanded',o);this.querySelector('.ft-label').textContent=o?'Hide filters':'Filter drivers';">
+        <i class="fa-solid fa-sliders"></i> <span class="ft-label">Filter drivers</span><?php if ($active_filters): ?> <span class="badge badge-soft" style="margin-left:6px"><?php echo $active_filters; ?> on</span><?php endif; ?>
+      </button>
+      <aside class="filter-panel" id="filterPanel">
         <form method="GET" action="find-drivers.php">
           <h3 style="font-size:15px;margin-bottom:14px"><i class="fa-solid fa-sliders"></i> Filters</h3>
           
@@ -118,7 +139,7 @@ if ($conn) {
             </div>
             <div class="form-group">
               <label>State</label>
-              <select data-location="state" data-placeholder="State" data-selected="" class="input">
+              <select data-location="state" data-placeholder="State" data-selected="<?php echo sanitize($state_sel_id); ?>" class="input">
                 <option value="">All States</option>
               </select>
             </div>
@@ -198,9 +219,18 @@ if ($conn) {
         <?php if (empty($drivers)): ?>
           <div class="form-card text-center" style="padding:40px">
             <i class="fa-solid fa-magnifying-glass" style="font-size:32px;color:var(--gray-300);margin-bottom:12px"></i>
+            <?php if (!empty($landing)): ?>
+            <h3 style="margin-bottom:8px">No <?php echo sanitize(strtolower($landing['type'] !== '' ? sh_type_plural($landing['type']) : 'drivers')); ?> listed<?php echo $landing['state'] !== '' ? ' in ' . sanitize(sh_state_name($landing['state'])) : ''; ?> yet</h3>
+            <p style="color:var(--gray-500);font-size:14px;margin-bottom:16px">New drivers join every week. See all verified drivers, or register free and we'll have your account ready when they do.</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              <a href="find-drivers.php" class="btn btn-dark btn-sm">See All Drivers</a>
+              <a href="employer-register.php" class="btn btn-white btn-sm">Register Free</a>
+            </div>
+            <?php else: ?>
             <h3 style="margin-bottom:8px">No drivers match your filters</h3>
             <p style="color:var(--gray-500);font-size:14px;margin-bottom:16px">Try broadening your search or reset filters.</p>
             <a href="find-drivers.php" class="btn btn-dark btn-sm">Reset Filters</a>
+            <?php endif; ?>
           </div>
         <?php else: ?>
           <div class="driver-grid">
@@ -258,13 +288,28 @@ if ($conn) {
                     <i class="fa-<?php echo $is_saved ? 'solid' : 'regular'; ?> fa-bookmark"></i> <?php echo $is_saved ? 'Saved' : 'Save'; ?>
                   </a>
                 <?php else: ?>
-                  <a href="login.php" class="btn btn-white btn-sm" style="padding:7px 10px;font-size:11px"><i class="fa-regular fa-bookmark"></i> Save</a>
+                  <a href="employer-register.php?save=<?php echo (int)$d['id']; ?>" class="btn btn-white btn-sm" style="padding:7px 10px;font-size:11px"><i class="fa-regular fa-bookmark"></i> Save</a>
                 <?php endif; ?>
               </div>
             </div>
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
+      </div>
+    </div>
+
+    <div style="margin-top:40px">
+      <h2 style="font-size:18px;margin-bottom:12px">Popular searches</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <?php
+        $pop = [];
+        foreach (SH_TOP_STATES as $st) $pop[] = ['', $st];
+        foreach (array_slice(SH_TOP_TYPES, 0, 4) as $tp) foreach (array_slice(SH_TOP_STATES, 0, 3) as $st) $pop[] = [$tp, $st];
+        foreach ($pop as [$tp, $st]):
+            $label = ($tp !== '' ? sh_type_plural($tp) : 'Drivers') . ' in ' . sh_state_name($st);
+        ?>
+          <a href="<?php echo sh_landing_url($tp, $st); ?>" class="badge badge-soft" style="padding:7px 12px;font-size:12px;text-decoration:none"><?php echo sanitize($label); ?></a>
+        <?php endforeach; ?>
       </div>
     </div>
   </div>

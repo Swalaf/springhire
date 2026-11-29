@@ -12,6 +12,12 @@ $message = '';
 if ($conn) {
     if (isset($_GET['approve'])) {
         $id = (int)$_GET['approve'];
+        $ob = @mysqli_fetch_assoc(@mysqli_query($conn, "SELECT onboarding_step FROM drivers WHERE id=$id"));
+    }
+    if (isset($_GET['approve']) && (int)($ob['onboarding_step'] ?? 0) > 0) {
+        $message = "Driver #$id has not finished signing up yet (stopped at step " . (int)$ob['onboarding_step'] . " of 4), so they cannot be approved.";
+    } elseif (isset($_GET['approve'])) {
+        $id = (int)$_GET['approve'];
         $stmt = mysqli_prepare($conn, "UPDATE drivers SET status='approved' WHERE id=?");
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, "i", $id);
@@ -261,10 +267,14 @@ if (isset($_GET['view']) && $conn) {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
+<head><meta charset="utf-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Drivers - SpringHire Admin</title>
+<link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<meta name="theme-color" content="#0F3BFF">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="../css/style.css">
@@ -288,8 +298,10 @@ if (isset($_GET['view']) && $conn) {
       <a href="incidents.php"><i class="fa-solid fa-triangle-exclamation"></i> Incidents</a>
       <a href="reviews.php"><i class="fa-solid fa-star"></i> Reviews</a>
       <a href="unlocks.php"><i class="fa-solid fa-lock-open"></i> Unlocks</a>
+      <a href="jobs.php"><i class="fa-solid fa-briefcase"></i> Jobs</a>
       <a href="messages.php"><i class="fa-solid fa-envelope"></i> Messages</a>
-      <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>
+      <a href="traffic.php"><i class="fa-solid fa-chart-line"></i> Traffic</a>
+        <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>
       <a href="system-health.php"><i class="fa-solid fa-heart-pulse"></i> System Health</a>
       <a href="settings.php"><i class="fa-solid fa-sliders"></i> Settings</a>
       <a href="backup.php"><i class="fa-solid fa-database"></i> Backup</a>
@@ -543,7 +555,7 @@ if (isset($_GET['view']) && $conn) {
             <td style="font-size:12px"><?php echo sanitize($d['lga']); ?>, <?php echo sanitize($d['state']); ?></td>
             <td><span style="font-weight:800;color:<?php echo get_score_color($d['overall_score']); ?>"><?php echo (int)$d['overall_score']; ?></span></td>
             <td><?php echo get_risk_badge($d['risk_level']); ?></td>
-            <td><span class="badge <?php echo $d['status']=='approved'?'badge-low':($d['status']=='pending'?'badge-medium':'badge-high'); ?>" style="text-transform:uppercase;font-size:10px"><?php echo $d['status']; ?></span></td>
+            <td><span class="badge <?php echo $d['status']=='approved'?'badge-low':($d['status']=='pending'?'badge-medium':'badge-high'); ?>" style="text-transform:uppercase;font-size:10px"><?php echo $d['status']; ?></span><?php if ((int)($d['onboarding_step'] ?? 0) > 0): ?><br><span class="badge badge-medium" style="font-size:9px;margin-top:3px">Signing up · step <?php echo (int)$d['onboarding_step']; ?>/4</span><?php endif; ?></td>
             <td style="font-size:11px"><?php echo sanitize($d['incident_status'] ?? 'No Incident'); ?></td>
             <td>
               <div style="display:flex;gap:4px;flex-wrap:wrap">

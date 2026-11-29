@@ -39,9 +39,10 @@ $display_avg = $stats['avg_score'] > 0 ? $stats['avg_score'] : 78;
         <h1 class="hero-title">Browse <span>Verified Drivers</span> Across Nigeria.</h1>
         <p class="hero-desc">SpringHire screens, verifies and scores every driver with SpringTrust™. Search nationwide — dispatch riders, truck drivers, executive drivers and more. Hire with confidence.</p>
         <div class="hero-ctas">
-          <a href="register.php" class="btn btn-primary btn-lg"><i class="fa-solid fa-user-plus"></i> Register Free</a>
+          <a href="employer-register.php" class="btn btn-primary btn-lg"><i class="fa-solid fa-user-plus"></i> Hire a Driver &mdash; Register Free</a>
           <a href="find-drivers.php" class="btn btn-dark btn-lg"><i class="fa-solid fa-magnifying-glass"></i> Find Drivers</a>
         </div>
+        <p style="margin-top:14px;font-size:14px;opacity:.9">Are you a driver? <a href="register.php" style="color:inherit;font-weight:600;text-decoration:underline">Register here to get hired</a></p>
         <div class="hero-trust">
           <div class="avatars">
             <span style="background:#0F3BFF;color:white">TA</span>
@@ -494,7 +495,7 @@ $display_avg = $stats['avg_score'] > 0 ? $stats['avg_score'] : 78;
     <h2 style="font-size:36px;margin-bottom:14px">Ready to Hire Verified Drivers?</h2>
     <p style="color:#9CA3AF;font-size:16px;margin-bottom:26px">Join businesses across Nigeria that trust SpringHire.</p>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-      <a href="register.php" class="btn btn-yellow btn-lg"><i class="fa-solid fa-user-plus"></i> Register Free</a>
+      <a href="employer-register.php" class="btn btn-yellow btn-lg"><i class="fa-solid fa-user-plus"></i> Register Your Company Free</a>
       <a href="find-drivers.php" class="btn btn-white btn-lg"><i class="fa-solid fa-magnifying-glass"></i> Find Drivers</a>
     </div>
   </div>

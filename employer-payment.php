@@ -112,6 +112,7 @@ if (isset($_POST['simulate_plan']) && $conn && is_dev_payment_mode()) {
     </div>
 
     <?php if ($success): ?><div class="alert alert-success"><?php echo sanitize($success); ?></div><?php endif; ?>
+    <?php if (($_GET['success'] ?? '') === '1' && !empty($_GET['ref']) && (($employer['plan'] ?? 'free') !== 'free')): ?><script>if (window.fbq) { fbq('track', 'Purchase', {value: <?php echo (float)UNLIMITED_MONTHLY_PRICE; ?>, currency: 'NGN'}, {eventID: '<?php echo preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$_GET['ref']); ?>'}); }</script><?php endif; ?>
     <?php if ($paystack_error): ?><div class="alert alert-danger"><?php echo sanitize($paystack_error); ?></div><?php endif; ?>
     <?php if ($subscription_error): ?><div class="alert alert-danger"><?php echo sanitize($subscription_error); ?></div><?php endif; ?>
 

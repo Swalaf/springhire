@@ -37,3 +37,8 @@ Thumbs.db
 # Composer if ever added
 /vendor/
 composer.lock
+
+# Backup copies
+*.bak-*
+*.bak
+
