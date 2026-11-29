@@ -20,6 +20,7 @@
         <a href="<?php echo BASE_URL; ?>/index.php">Home</a>
         <a href="<?php echo BASE_URL; ?>/register.php">Register Free</a>
         <a href="<?php echo BASE_URL; ?>/find-drivers.php">Find Drivers</a>
+        <a href="<?php echo BASE_URL; ?>/jobs">Driver &amp; Rider Jobs</a>
         <a href="<?php echo BASE_URL; ?>/login.php">Login</a>
         <a href="<?php echo BASE_URL; ?>/contact.php">Contact</a>
         <a href="<?php echo BASE_URL; ?>/privacy.php">Privacy Policy</a>

@@ -387,6 +387,7 @@ if ($googlebotHits === 0) { $insights[] = 'Googlebot has not been seen crawling 
       <a href="incidents.php"><i class="fa-solid fa-triangle-exclamation"></i> Incidents</a>
       <a href="reviews.php"><i class="fa-solid fa-star"></i> Reviews</a>
       <a href="unlocks.php"><i class="fa-solid fa-lock-open"></i> Unlocks</a>
+      <a href="jobs.php"><i class="fa-solid fa-briefcase"></i> Jobs</a>
       <a href="messages.php"><i class="fa-solid fa-envelope"></i> Messages</a>
       <a href="traffic.php" class="active"><i class="fa-solid fa-chart-line"></i> Traffic</a>
 <a href="audit-log.php"><i class="fa-solid fa-clipboard-list"></i> Audit Log</a>

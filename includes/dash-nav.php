@@ -6,6 +6,8 @@
  *   dash_open('driver', 'home', $name, $photo);  ... page cards ...  dash_close();
  */
 
+if (file_exists(__DIR__ . '/jobs.php')) require_once __DIR__ . '/jobs.php';
+
 function dash_avatar(string $name, string $photo = '', string $size = ''): string {
     $cls = 'dash-avatar' . ($size ? ' ' . $size : '');
     if ($photo !== '' && file_exists(__DIR__ . '/../uploads/' . $photo)) {

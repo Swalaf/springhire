@@ -29,7 +29,7 @@ header('X-XSS-Protection: 1; mode=block');
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><?php if (!empty($landing)): ?><base href="/"><?php endif; ?>
+<head><meta charset="utf-8"><?php if (!empty($landing) || !empty($base_root)): ?><base href="/"><?php endif; ?>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-FP10EWFG8K"></script>
 <script>
@@ -91,6 +91,7 @@ foreach ($__fb_events as $__e) { if (preg_match('/^[A-Za-z]+$/', $__e)) { echo "
       <a href="<?php echo BASE_URL; ?>/index.php" class="<?php echo $current=='index.php'?'active':''; ?>">Home</a>
       <a href="<?php echo BASE_URL; ?>/register.php" class="<?php echo $current=='register.php'?'active':''; ?>">Register Free</a>
       <a href="<?php echo BASE_URL; ?>/find-drivers.php" class="<?php echo in_array($current, ['find-drivers.php','driver-profile.php','compare.php'])?'active':''; ?>">Find Drivers</a>
+      <a href="<?php echo BASE_URL; ?>/jobs" class="<?php echo in_array($current, ['jobs.php','job.php'])?'active':''; ?>">Driver Jobs</a>
       <a href="<?php echo BASE_URL; ?>/contact.php" class="<?php echo $current=='contact.php'?'active':''; ?>">Contact</a>
       <?php if (driver_logged_in()): ?>
         <a href="<?php echo BASE_URL; ?>/driver-dashboard.php" class="<?php echo in_array($current, ['driver-dashboard.php','driver-edit-profile.php','driver-verification.php','driver-subscription.php','driver-payments.php'])?'active':''; ?>"><i class="fa-solid fa-gauge"></i> Driver Dashboard</a>
