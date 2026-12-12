@@ -1,0 +1,29 @@
+[
+  {
+    "platform": "curateclick",
+    "href": "https://curateclick.com?utm_source=embed-badge&utm_medium=embed&utm_campaign=embed-badge",
+    "img_src": "https://curateclick.com/featured-badge.svg",
+    "alt": "Featured on CurateClick",
+    "width": 175,
+    "height": 54,
+    "name": "CurateClick"
+  },
+  {
+    "platform": "nxgntools",
+    "href": "https://www.nxgntools.com/tools/springhire?utm_source=springhire",
+    "img_src": "https://www.nxgntools.com/api/embed/springhire?type=LAUNCHING_SOON_ON",
+    "alt": "Launching soon on NxGn Tools",
+    "width": null,
+    "height": null,
+    "name": "NxGn Tools"
+  },
+  {
+    "platform": "peerpush",
+    "href": "https://peerpush.com/p/springhire",
+    "img_src": "https://peerpush.com/p/springhire/badge.png",
+    "alt": "SpringHire on PeerPush",
+    "width": 230,
+    "height": 65,
+    "name": "PeerPush"
+  }
+]

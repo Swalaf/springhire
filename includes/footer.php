@@ -46,6 +46,17 @@
         <span class="footer-badge"><i class="fa-solid fa-shield-halved"></i> Secured by Spring Dispatch</span>
       </div>
     </div>
+    <?php
+      // Directory badges (written by the directory-submit tool). Each link must stay as the directory gave it.
+      $dir_badges = json_decode((string)@file_get_contents(__DIR__ . '/directory-badges.json'), true) ?: [];
+      if ($dir_badges):
+    ?>
+    <div class="footer-directory-badges" style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;margin:24px 0 0">
+      <?php foreach ($dir_badges as $b): $w = (int)($b['width'] ?? 0); $h = (int)($b['height'] ?? 0); ?>
+        <a href="<?php echo htmlspecialchars($b['href'], ENT_QUOTES); ?>" target="_blank" rel="noopener"><img src="<?php echo htmlspecialchars($b['img_src'], ENT_QUOTES); ?>" alt="<?php echo htmlspecialchars($b['alt'], ENT_QUOTES); ?>" loading="lazy" <?php echo $w && $h ? 'width="' . $w . '" height="' . $h . '" style="max-width:100%;height:auto"' : 'style="height:44px;width:auto;max-width:100%"'; ?>></a>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
     <div class="footer-bottom">
       <p>© <?php echo date('Y'); ?> SpringHire. Powered by Spring Dispatch. Built for Nigeria.</p>
       <p class="small">Drivers register free • Employers unlock contacts</p>
