@@ -39,7 +39,7 @@ function sh_promo($index = null, string $as = 'div'): void
     $e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
     if (!$css) { $css = true; ?>
 <style>
-.sk-promo{grid-column:1/-1;position:relative;overflow:hidden;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1.1rem 0;padding:1.1rem 1.3rem;border-radius:1.1rem;color:#fff;list-style:none;isolation:isolate;background-size:220% 220%;animation:skp-bg 9s ease-in-out infinite;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.sk-promo{grid-column:1/-1;position:relative;overflow:hidden;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1.1rem 0;padding:1.1rem 1.3rem;border-radius:1.1rem;color:#fff;list-style:none;isolation:isolate;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .sk-promo-wa{--ac:#fff;--at:#075e54;background-image:linear-gradient(120deg,#075e54,#128c7e,#25d366,#128c7e,#075e54)}
 .sk-promo-sk{--ac:#ffd41d;--at:#1b1400;background-image:linear-gradient(120deg,#4c1d95,#6d28d9,#8b5cf6,#6d28d9,#4c1d95)}
 .sk-promo-az{--ac:#20bf99;--at:#000b07;background-image:linear-gradient(120deg,#000b07,#0b2a1e,#1c3d2e,#0b2a1e,#000b07);box-shadow:0 10px 30px rgba(32,191,153,.18)}
@@ -47,32 +47,32 @@ function sh_promo($index = null, string $as = 'div'): void
 .sk-promo-sf{--ac:#818cf8;--at:#0b0f19;background-image:linear-gradient(120deg,#0b0f19,#1e1b4b,#3730a3,#1e1b4b,#0b0f19)}
 .sk-promo-iq{--ac:#e2ba63;--at:#20160a;background-image:linear-gradient(120deg,#061f18,#0b3a2c,#0f5a43,#0b3a2c,#061f18);box-shadow:0 10px 30px rgba(226,186,99,.15)}
 .sk-promo-kicker{color:var(--ac)}
-.sk-promo::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-120%);animation:skp-shine 4.5s ease-in-out infinite}
-.sk-promo-badge{flex:none;width:3.4rem;height:3.4rem;border-radius:1rem;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:1.7rem;animation:skp-bob 3s ease-in-out infinite}
+.sk-promo::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-120%);will-change:transform;animation:skp-shine 9s ease-in-out infinite}
+.sk-promo-badge{flex:none;width:3.4rem;height:3.4rem;border-radius:1rem;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:1.7rem}
 .sk-promo-body{flex:1 1 16rem;min-width:0}
 .sk-promo-kicker{font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .sk-promo-title{margin:.1rem 0;font-size:1.2rem;font-weight:800;line-height:1.25;color:#fff}
 .sk-promo-text{margin:0;font-size:.88rem;line-height:1.45;opacity:.92;color:#fff}
-.sk-promo-cta{flex:none;display:inline-flex;align-items:center;gap:.5rem;padding:.7rem 1.2rem;border-radius:999px;background:var(--ac,#fff);color:var(--at,#111827)!important;font-weight:800;font-size:.9rem;text-decoration:none!important;animation:skp-pulse 2.2s ease-in-out infinite}
+.sk-promo-cta{flex:none;display:inline-flex;align-items:center;gap:.5rem;padding:.7rem 1.2rem;border-radius:999px;background:var(--ac,#fff);color:var(--at,#111827)!important;font-weight:800;font-size:.9rem;text-decoration:none!important;transition:transform .2s}
 .sk-promo-cta:hover{transform:scale(1.04)}
-.sk-promo-fl{position:absolute;z-index:-1;font-size:1.4rem;opacity:.22;animation:skp-float 7s ease-in-out infinite}
+.sk-promo-fl{position:absolute;z-index:-1;font-size:1.4rem;opacity:.18}
 .sk-promo-fl:nth-of-type(1){right:34%;bottom:-.4rem}
-.sk-promo-fl:nth-of-type(2){right:20%;top:-.3rem;animation-delay:-2s}
-.sk-promo-fl:nth-of-type(3){right:6%;bottom:-.3rem;animation-delay:-4s}
+.sk-promo-fl:nth-of-type(2){right:20%;top:-.3rem}
+.sk-promo-fl:nth-of-type(3){right:6%;bottom:-.3rem}
 .sk-promo-tag{position:absolute;top:.4rem;right:.7rem;font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
 @keyframes skp-bg{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 @keyframes skp-shine{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
 @keyframes skp-bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
 @keyframes skp-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.5)}50%{box-shadow:0 0 0 10px rgba(255,255,255,0)}}
 @keyframes skp-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-14px) rotate(12deg)}}
-@media(max-width:640px){.sk-promo{flex-wrap:nowrap;gap:.6rem;margin:.8rem 0;padding:.6rem .7rem;border-radius:.8rem;background-size:300% 300%}
+@media(max-width:640px){.sk-promo{flex-wrap:nowrap;gap:.6rem;margin:.8rem 0;padding:.6rem .7rem;border-radius:.8rem;}
 .sk-promo-badge{width:2.3rem;height:2.3rem;border-radius:.65rem;font-size:1.15rem}
 .sk-promo-body{flex:1 1 0}
 .sk-promo-kicker,.sk-promo-text,.sk-promo-fl,.sk-promo-tag{display:none}
 .sk-promo-title{margin:0;font-size:.88rem;line-height:1.25}
 .sk-promo-cta{padding:.45rem .75rem;font-size:.76rem;gap:.3rem}
 .sk-promo-cta .fa-arrow-right{display:none}}
-@media(prefers-reduced-motion:reduce){.sk-promo,.sk-promo::before,.sk-promo-badge,.sk-promo-cta,.sk-promo-fl{animation:none}}
+@media(prefers-reduced-motion:reduce){.sk-promo::before{animation:none}}
 </style>
 <?php } ?>
 <<?php echo $tag; ?> class="sk-promo sk-promo-<?php echo $e($p['key']); ?>" aria-label="<?php echo $e($p['title']); ?>">
