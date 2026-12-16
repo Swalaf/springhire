@@ -234,7 +234,7 @@ if ($conn) {
           </div>
         <?php else: ?>
           <div class="driver-grid">
-            <?php foreach ($drivers as $d): 
+            <?php foreach ($drivers as $di => $d): if ($di > 0 && $di % 6 === 0) sh_promo(intdiv($di, 6) - 1); 
               $is_saved = employer_logged_in() ? employer_is_saved($conn, $_SESSION['employer_id'], $d['id']) : false;
             ?>
             <div class="driver-card" style="position:relative">

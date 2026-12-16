@@ -100,7 +100,7 @@ $related = array_values(array_filter(jobs_feed($conn, ['type' => $job['driver_ty
         </div>
         <hr style="border:none;border-top:1px solid var(--gray-100);margin:18px 0">
         <h2 style="font-size:16px">About the job</h2>
-        <div class="job-body"><?php echo sanitize(trim((string)$job['description']) ?: 'No description provided.'); ?></div>
+        <?php sh_promo_text(trim((string)$job['description']) ?: 'No description provided.', 'job-body', crc32((string)$job['id'])); ?>
         <?php if (trim((string)$job['requirements']) !== ''): ?>
           <h2 style="font-size:16px;margin-top:18px">Requirements</h2>
           <div class="job-body"><?php echo sanitize($job['requirements']); ?></div>

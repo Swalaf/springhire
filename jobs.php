@@ -107,7 +107,7 @@ $qs = function (array $over) use ($f, $page) {
         <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn btn-dark btn-sm" href="/jobs">See all jobs</a><a class="btn btn-white btn-sm" href="/register">Get job alerts</a></div></div></div>
     <?php else: ?>
       <div class="jobs-list">
-        <?php foreach ($jobs as $j): $pay = job_pay_label($j); ?>
+        <?php foreach ($jobs as $ji => $j): $pay = job_pay_label($j); if ($ji > 0 && $ji % 4 === 0) sh_promo(intdiv($ji, 4) - 1 + ($page ?? 1)); ?>
           <a class="job-card" href="<?php echo sanitize(job_url($j)); ?>">
             <div class="job-card-top">
               <div class="dash-avatar" style="width:44px;height:44px"><i class="fa-solid <?php echo stripos($j['driver_type'], 'rider') !== false || stripos($j['title'], 'rider') !== false ? 'fa-motorcycle' : 'fa-car-side'; ?>"></i></div>
