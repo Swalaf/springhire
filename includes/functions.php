@@ -34,6 +34,8 @@ function handle_db_error($operation) {
 
 // Set error handler
 set_error_handler(function($errno, $errstr, $errfile, $errline) {
+    // Library deprecation notices are not errors; keep them out of the error log
+    if ($errno === E_DEPRECATED || $errno === E_USER_DEPRECATED) return true;
     log_error("PHP Error: $errstr", ['file' => $errfile, 'line' => $errline, 'errno' => $errno]);
     return true;
 });
