@@ -46,10 +46,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
+<head><meta charset="utf-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Admin Login - SpringHire</title>
+<link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<meta name="theme-color" content="#0F3BFF">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="../css/style.css">
@@ -62,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="login-wrap">
   <div class="login-card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px">
-      <div class="logo-mark" style="width:44px;height:44px"><i class="fa-solid fa-shield-halved"></i></div>
+      <div class="logo-mark" style="width:44px;height:44px"><i class="fa-solid fa-bolt"></i></div>
       <div>
         <div style="font-weight:800;font-size:16px">SpringHire</div>
         <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--primary)">ADMIN</div>

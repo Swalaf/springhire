@@ -35,8 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['do_forgot'])) {
 
         <?php if ($sent): ?>
           <div class="alert alert-success" style="font-size:13px">
-            <i class="fa-solid fa-check"></i> If that email is registered, a password reset link has been sent. Check your inbox and spam folder.
+            <i class="fa-solid fa-check"></i> If that email is registered, a password reset link has been sent. The link works for 1 hour.
           </div>
+          <?php require_once __DIR__ . '/includes/check-email-notice.php'; echo sh_check_email_notice('Reset your SpringHire password'); ?>
           <div style="text-align:center;margin-top:18px;font-size:13px;color:var(--gray-500)">
             <a href="driver-login.php" style="color:var(--primary);font-weight:600">← Back to Login</a>
           </div>

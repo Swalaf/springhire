@@ -5,9 +5,11 @@ $page_title = 'Driver Login';
 
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/google-auth.php';
 
 $error = '';
 $success_msg = '';
+if (!empty($_SESSION['google_error'])) { $error = $_SESSION['google_error']; unset($_SESSION['google_error']); }
 
 // Remember me cookie auto-login
 if (!driver_logged_in() && !empty($_COOKIE['driver_remember']) && $conn) {
@@ -81,6 +83,9 @@ require_once 'includes/header.php';
         <?php if ($error): ?>
           <div class="alert alert-danger" style="margin-bottom:16px;font-size:13px"><?php echo sanitize($error); ?></div>
         <?php endif; ?>
+
+        <?php echo google_button('driver'); ?>
+        <?php echo google_divider(); ?>
 
         <form method="POST" action="">
           <div class="form-group">

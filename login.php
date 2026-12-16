@@ -1,10 +1,12 @@
 <?php
 $page_title = 'Employer Login';
 require_once 'includes/header.php';
+require_once __DIR__ . '/includes/google-auth.php';
 
 $tab = $_GET['tab'] ?? 'login';
 $error = '';
 $success_msg = '';
+if (!empty($_SESSION['google_error'])) { $error = sanitize($_SESSION['google_error']); unset($_SESSION['google_error']); }
 
 // Unlock intent preservation
 $next_driver_id = (int)($_GET['next'] ?? $_POST['next_driver_id'] ?? $_SESSION['unlock_intent_driver_id'] ?? 0);
@@ -165,6 +167,9 @@ $logged_in = !empty($_SESSION['employer_id']);
           <?php if ($error): ?><div class="alert alert-error"><?php echo $error; ?></div><?php endif; ?>
           <?php if ($success_msg): ?><div class="alert alert-success"><?php echo sanitize($success_msg); ?></div><?php endif; ?>
           <?php if (!$conn): ?><div class="alert alert-error" style="font-size:12px"><i class="fa-solid fa-circle-exclamation"></i> Database not connected. Check includes/config.php credentials.</div><?php endif; ?>
+
+          <?php echo google_button('employer', 'Continue with Google', $next_driver_id); ?>
+          <?php echo google_divider(); ?>
 
           <form method="POST">
             <div class="form-group">

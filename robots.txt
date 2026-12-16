@@ -1,35 +1,38 @@
 User-agent: *
 Allow: /
 
-# Block admin and private areas
+# Private and account pages (rules match with or without .php)
 Disallow: /admin/
 Disallow: /api/
 Disallow: /includes/
 Disallow: /uploads/
-Disallow: /driver-dashboard.php
-Disallow: /employer-dashboard.php
-Disallow: /driver-login.php
-Disallow: /driver-logout.php
-Disallow: /driver-forgot.php
-Disallow: /driver-reset.php
-Disallow: /driver-verification.php
-Disallow: /driver-subscription.php
-Disallow: /driver-payments.php
-Disallow: /driver-profile.php
-Disallow: /driver-edit-profile.php
-Disallow: /employer-forgot.php
-Disallow: /employer-reset.php
-Disallow: /payment.php
-Disallow: /paystack-callback.php
-Disallow: /paystack-webhook.php
-Disallow: /verify-email.php
-Disallow: /save-driver.php
-Disallow: /error.log
-Disallow: /database.sql
-Disallow: /production_cleanup.sql
-Disallow: /PRODUCTION_QA_REPORT.md
-Disallow: /README.md
-Disallow: /List-of-Local-Government-In-Nigeria-pdf.txt
+Disallow: /cache/
+Disallow: /migrations/
+Disallow: /driver-dashboard
+Disallow: /driver-edit-profile
+Disallow: /driver-forgot
+Disallow: /driver-login
+Disallow: /driver-logout
+Disallow: /driver-payments
+Disallow: /driver-profile
+Disallow: /driver-reset
+Disallow: /driver-subscription
+Disallow: /driver-verification
+Disallow: /employer-dashboard
+Disallow: /employer-forgot
+Disallow: /employer-history
+Disallow: /employer-logout
+Disallow: /employer-payment
+Disallow: /employer-profile
+Disallow: /employer-required
+Disallow: /employer-reset
+Disallow: /employer-unlock
+Disallow: /google-login
+Disallow: /compare
+Disallow: /payment
+Disallow: /paystack-
+Disallow: /save-driver
+Disallow: /verify-email
+Disallow: /find-drivers?*
 
-# Sitemap location
-Sitemap: https://springdispatch.com/sitemap.xml
+Sitemap: https://springhire.ng/sitemap.xml
