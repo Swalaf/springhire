@@ -38,6 +38,11 @@
         <a href="<?php echo BASE_URL; ?>/find-drivers.php">All Drivers</a>
       </div>
       <div class="footer-links">
+        <h4>Our network</h4>
+        <a href="https://swiftkudi.com/?utm_source=springhire&utm_medium=footer&utm_campaign=crosspromo" target="_blank" rel="noopener">SwiftKudi: gigs, jobs &amp; funding</a>
+        <a href="https://whatsapp.com/channel/0029VabHgLZ7oQhdM44bQt14" target="_blank" rel="noopener">WhatsApp job channel</a>
+      </div>
+      <div class="footer-links">
         <h4>Contact</h4>
         <p><i class="fa-solid fa-location-dot"></i> Nigeria (Nationwide)</p>
         <p><i class="fa-solid fa-phone"></i> <a href="tel:+2349061698609" style="color:inherit">0906 169 8609</a></p>

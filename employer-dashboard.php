@@ -142,6 +142,7 @@ dash_open('employer', 'home', $company, $logo, $verified ? 'Verified employer' :
 </div>
 <?php endif; ?>
 
+<?php sh_promo(1); ?>
 <div class="dash-cols">
   <!-- Saved drivers -->
   <div class="dcard">

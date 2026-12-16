@@ -102,6 +102,8 @@ $display_avg = $stats['avg_score'] > 0 ? $stats['avg_score'] : 78;
   </div>
 </section>
 
+<div class="container"><?php sh_promo(1); ?></div>
+
 <!-- Counters -->
 <section class="section" style="padding:40px 0">
   <div class="container">

@@ -165,6 +165,7 @@ dash_open('driver', 'home', $driver['full_name'] ?? $ds['name'], $photo, $driver
 </div>
 <?php endif; ?>
 
+<?php sh_promo(1); ?>
 <div class="dash-cols">
   <!-- Employer interest -->
   <div class="dcard">
