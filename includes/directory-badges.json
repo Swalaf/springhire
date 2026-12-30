@@ -9,6 +9,24 @@
     "name": "CurateClick"
   },
   {
+    "platform": "dailypings",
+    "href": "https://dailypings.com/p/springhire",
+    "img_src": "https://dailypings.com/badge-light.svg",
+    "alt": "Featured on DailyPings",
+    "width": 179,
+    "height": 32,
+    "name": "DailyPings"
+  },
+  {
+    "platform": "findly-tools",
+    "href": "https://findly.tools/springhire?utm_source=springhire&utm_medium=badge",
+    "img_src": "https://findly.tools/badges/findly-tools-badge-light.svg",
+    "alt": "Featured on Findly.tools",
+    "width": 175,
+    "height": 55,
+    "name": "Findly.tools"
+  },
+  {
     "platform": "nxgntools",
     "href": "https://www.nxgntools.com/tools/springhire?utm_source=springhire",
     "img_src": "https://www.nxgntools.com/api/embed/springhire?type=LAUNCHING_SOON_ON",
@@ -25,5 +43,41 @@
     "width": 230,
     "height": 65,
     "name": "PeerPush"
+  },
+  {
+    "platform": "shipybara",
+    "href": "https://shipybara.com/?ref=66482b86-058d-46c7-bfb3-a33bbdf6b4c6",
+    "img_src": "https://shipybara.com/images/badges/shipybara-badge-light.svg",
+    "alt": "Featured on Shipybara",
+    "width": 150,
+    "height": 54,
+    "name": "Shipybara"
+  },
+  {
+    "platform": "showmysites",
+    "href": "https://www.showmysites.com",
+    "img_src": "https://www.showmysites.com/static/backlink/blue_border.webp",
+    "alt": "ShowMySites Badge",
+    "width": 200,
+    "height": 60,
+    "name": "ShowMySites"
+  },
+  {
+    "platform": "twelve-tools",
+    "href": "https://twelve.tools",
+    "img_src": "https://twelve.tools/badge1-light.svg",
+    "alt": "Featured on Twelve Tools",
+    "width": 148,
+    "height": 40,
+    "name": "Twelve Tools"
+  },
+  {
+    "platform": "uno-directory",
+    "href": "https://uno.directory",
+    "img_src": "https://uno.directory/uno-directory.svg",
+    "alt": "Listed on Uno Directory",
+    "width": 120,
+    "height": 30,
+    "name": "Uno Directory"
   }
 ]
