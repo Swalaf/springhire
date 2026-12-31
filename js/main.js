@@ -20,7 +20,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Multi-step form handler for registration with per-step validation
     const steps = document.querySelectorAll('.step');
-    if (steps.length) {
+    // The driver sign-up now saves each step on the server (one step per page), so the
+    // in-browser step switching below is only for forms that still use it.
+    if (steps.length && !document.querySelector('[data-server-steps]')) {
         let current = 0;
         const progress = document.querySelectorAll('.progress-step');
         const nextBtns = document.querySelectorAll('.btn-next');
@@ -226,6 +228,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Shrink phone photos before upload and show a preview
+    document.querySelectorAll('input[type=file][accept*="image"]').forEach(inp => {
+        inp.addEventListener('change', () => shrinkPhotoInput(inp));
+    });
+
     // Cascading location dropdowns (Country > State > LGA)
     initLocationCascades();
 
@@ -235,7 +242,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (regForm && loadingOverlay) {
         regForm.addEventListener('submit', function (e) {
             // Only show overlay for final submission (not step navigation)
-            if (e.submitter && e.submitter.name === 'submit_application') {
+            if (e.submitter && (e.submitter.name === 'submit_application' || e.submitter.name === 'save_step')) {
                 // Only show overlay if HTML5 validation passes; otherwise the
                 // browser cancels submission and the spinner would stay forever.
                 if (regForm.checkValidity()) {
@@ -375,3 +382,84 @@ function populateLgas(select, lgas, selectedId) {
     select.dispatchEvent(new Event('change'));
 }
 
+
+
+/*
+ * Phone photos are often 3–8 MB. Before upload, resize images to at most 1600px on the
+ * longest side and save as JPEG (about 150–400 KB), so the sign-up works on slow mobile
+ * data and never hits the 5 MB limit. PDFs and anything that fails are left as they are.
+ */
+const PHOTO_MAX_SIDE = 1600;
+const PHOTO_QUALITY = 0.82;
+const PHOTO_LIMIT = 5 * 1024 * 1024;
+
+function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+
+function photoNote(inp) {
+    let note = inp.parentNode.querySelector('.photo-note');
+    if (!note) {
+        note = document.createElement('div');
+        note.className = 'photo-note';
+        note.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--gray-600)';
+        inp.insertAdjacentElement('afterend', note);
+    }
+    return note;
+}
+
+async function loadBitmap(file) {
+    if (window.createImageBitmap) {
+        try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* fall back */ }
+    }
+    return await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+async function shrinkPhotoInput(inp) {
+    const file = inp.files && inp.files[0];
+    const note = photoNote(inp);
+    note.innerHTML = '';
+    if (!file || !/^image\//.test(file.type)) {
+        if (file && file.size > PHOTO_LIMIT) note.innerHTML = '<span style="color:#b91c1c">This file is ' + fmtSize(file.size) + '. Please choose one under 5 MB.</span>';
+        return;
+    }
+    note.textContent = 'Preparing photo…';
+    let out = file;
+    try {
+        const bmp = await loadBitmap(file);
+        const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+        const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(w, h));
+        if (scale < 1 || file.size > 600 * 1024 || !/jpe?g/.test(file.type)) {
+            const c = document.createElement('canvas');
+            c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(bmp, 0, 0, c.width, c.height);
+            const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', PHOTO_QUALITY));
+            if (blob && blob.size < file.size) {
+                const name = (file.name.replace(/\.[^.]+$/, '') || 'photo') + '.jpg';
+                out = new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() });
+                const dt = new DataTransfer();
+                dt.items.add(out);
+                inp.files = dt.files;
+            }
+        }
+    } catch (e) {
+        out = file; // could not read (e.g. HEIC on some phones): upload the original
+    }
+    const thumb = document.createElement('img');
+    thumb.src = URL.createObjectURL(out);
+    thumb.alt = '';
+    thumb.style.cssText = 'width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--gray-200)';
+    const text = document.createElement('span');
+    if (out.size > PHOTO_LIMIT) {
+        text.innerHTML = '<span style="color:#b91c1c">This photo is ' + fmtSize(out.size) + '. Please choose one under 5 MB.</span>';
+    } else {
+        text.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--success)"></i> Ready (' + fmtSize(out.size) + (out !== file ? ', shrunk from ' + fmtSize(file.size) : '') + ')';
+    }
+    note.innerHTML = '';
+    note.append(thumb, text);
+}
