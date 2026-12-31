@@ -63,6 +63,15 @@
     "name": "ShowMySites"
   },
   {
+    "platform": "startupfame",
+    "href": "https://startupfa.me/s/springhire?utm_source=springhire.ng",
+    "img_src": "https://startupfa.me/badge?t=classic&theme=default",
+    "alt": "SpringHire - Featured on Startup Fame",
+    "width": 171,
+    "height": 54,
+    "name": "Startup Fame"
+  },
+  {
     "platform": "twelve-tools",
     "href": "https://twelve.tools",
     "img_src": "https://twelve.tools/badge1-light.svg",
